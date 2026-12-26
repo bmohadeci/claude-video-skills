@@ -1,0 +1,24 @@
+{
+  "prefix": "gf",
+  "tail": 0.35,
+  "end_card": 0,
+  "cap_y": 1290,
+  "hook": {
+    "until": 4.8,
+    "y": 470,
+    "lines": [
+      { "text": "In Sweden, the coffee break", "size": 78, "gap": 150 },
+      { "text": "has its own word", "font": "serif", "size": 132, "color": "ink", "bg": "sun" }
+    ]
+  },
+  "fx": [],
+  "voice_end": 17.395,
+  "duration": 17.745,
+  "shots": [
+    { "id": "s1", "start": 0, "end": 4.8, "scene": "haga", "set": "paper" },
+    { "id": "s2", "start": 4.8, "end": 7.983, "scene": "bun", "tone": "dark" },
+    { "id": "s3", "start": 7.983, "end": 11.636, "scene": "window", "tone": "dark" },
+    { "id": "s4", "start": 11.636, "end": 15.184, "scene": "tray", "tone": "dark" },
+    { "id": "s5", "start": 15.184, "end": 17.745, "scene": "dusk", "tone": "dark" }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "prefix": "mf",
+  "tail": 0.35,
+  "end_card": 0,
+  "cap_y": 1290,
+  "hook": {
+    "until": 3.2,
+    "y": 380,
+    "lines": [
+      { "text": "YOU DON'T NEED", "size": 100, "gap": 150 },
+      { "text": "Norway", "font": "serif", "size": 160, "color": "ink", "bg": "sun", "gap": 150 },
+      { "text": "FOR FJORDS", "size": 100 }
+    ]
+  },
+  "fx": [],
+  "voice_end": 17.548,
+  "duration": 17.898,
+  "shots": [
+    { "id": "h1", "start": 0, "end": 3.496, "scene": "cliffs", "set": "paper" },
+    { "id": "b1", "start": 3.496, "end": 7.079, "scene": "deck", "set": "paper" },
+    { "id": "b2", "start": 7.079, "end": 10.627, "scene": "map", "set": "paper" },
+    { "id": "b3", "start": 10.627, "end": 14.33, "scene": "dolphins", "set": "paper" },
+    { "id": "b4", "start": 14.33, "end": 17.898, "scene": "golden", "tone": "dark" }
+  ]
+}

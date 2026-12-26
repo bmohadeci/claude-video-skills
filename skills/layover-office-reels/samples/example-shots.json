@@ -1,0 +1,334 @@
+{
+ "reel": "example-barcelona",
+ "prefix": "example",
+ "hook": {
+  "until": 2.95,
+  "y": 465,
+  "lines": [
+   {
+    "text": "MIDNIGHT IS",
+    "size": 132,
+    "gap": 140,
+    "color": "white"
+   },
+   {
+    "text": "TOO LATE",
+    "size": 150,
+    "gap": 160,
+    "color": "white"
+   },
+   {
+    "text": "in Barcelona.",
+    "font": "serif",
+    "size": 104,
+    "color": "ink",
+    "bg": "sun",
+    "rot": -0.03
+   }
+  ]
+ },
+ "voice_end": 52.41,
+ "end_at": 51.17,
+ "duration": 53.6,
+ "shots": [
+  {
+   "id": "s01",
+   "scene": "cover",
+   "start": 0,
+   "end": 3.02,
+   "line": "Midnight is too late for Barcelona's New Year show.",
+   "tone": "dark"
+  },
+  {
+   "id": "s02",
+   "scene": "bunkers",
+   "start": 3.02,
+   "end": 4.85,
+   "line": "Blogs love the Carmel Bunkers.",
+   "tone": "light"
+  },
+  {
+   "id": "s03",
+   "scene": "gate",
+   "start": 4.85,
+   "end": 7.97,
+   "line": "But in winter, the top is fenced off from 5:30 pm.",
+   "tag": "5:30 PM",
+   "sub": "TOP CLOSED",
+   "tag_t": 1.74,
+   "tone": "light"
+  },
+  {
+   "id": "s04",
+   "scene": "panorama",
+   "start": 7.97,
+   "end": 11.03,
+   "line": "The real New Year show is down in the city. And it's free.",
+   "tag": "FREE",
+   "tag_t": 2.4,
+   "tone": "light"
+  },
+  {
+   "id": "s05",
+   "scene": "plan",
+   "start": 11.03,
+   "end": 12.88,
+   "line": "Go to Avinguda Maria Cristina,",
+   "tone": "light"
+  },
+  {
+   "id": "s06",
+   "scene": "elevation",
+   "start": 12.88,
+   "end": 14.96,
+   "line": "the wide street below the palace on Montjuic.",
+   "tone": "light"
+  },
+  {
+   "id": "s07",
+   "scene": "drones",
+   "start": 14.96,
+   "end": 16.63,
+   "line": "You get drones, music and",
+   "tone": "light"
+  },
+  {
+   "id": "s08",
+   "scene": "fireworks",
+   "start": 16.63,
+   "end": 18.45,
+   "line": "fireworks. No ticket needed.",
+   "tone": "light"
+  },
+  {
+   "id": "s09",
+   "scene": "late",
+   "start": 18.45,
+   "end": 19.95,
+   "line": "Just don't arrive at midnight.",
+   "tone": "light"
+  },
+  {
+   "id": "s10",
+   "scene": "dial",
+   "start": 19.95,
+   "end": 23.36,
+   "line": "It starts at 11:50, and the show's over by 12:10.",
+   "tone": "light"
+  },
+  {
+   "id": "s11",
+   "scene": "grapes",
+   "start": 23.36,
+   "end": 24.51,
+   "line": "Bring 12 grapes.",
+   "tone": "light"
+  },
+  {
+   "id": "s12",
+   "scene": "chimes",
+   "start": 24.51,
+   "end": 27.17,
+   "line": "In Spain, you eat one with each chime at midnight.",
+   "tone": "light"
+  },
+  {
+   "id": "s13",
+   "scene": "landing",
+   "start": 27.17,
+   "end": 28.63,
+   "line": "You can even land that day.",
+   "tone": "light"
+  },
+  {
+   "id": "s14",
+   "scene": "route",
+   "start": 28.63,
+   "end": 30.91,
+   "line": "A non-stop return from Dubai,",
+   "tone": "light"
+  },
+  {
+   "id": "s15",
+   "scene": "dates",
+   "start": 30.91,
+   "end": 34.59,
+   "line": "back on the 3rd, starts at 3,740 dirhams.",
+   "tag": "AED 3,740",
+   "sub": "NON-STOP RETURN",
+   "tag_t": 1.21,
+   "tone": "light"
+  },
+  {
+   "id": "s16",
+   "scene": "crowd",
+   "start": 34.59,
+   "end": 38.4,
+   "line": "Now the catch. About 115,000 people came last year.",
+   "tag": "115,000",
+   "sub": "LAST YEAR",
+   "tag_t": 1.09,
+   "tone": "light"
+  },
+  {
+   "id": "s17",
+   "scene": "security",
+   "start": 38.4,
+   "end": 40.56,
+   "line": "So go early, and expect security checks.",
+   "tone": "light"
+  },
+  {
+   "id": "s18",
+   "scene": "noglass",
+   "start": 40.56,
+   "end": 42.45,
+   "line": "Leave glass and cans at home.",
+   "tone": "light"
+  },
+  {
+   "id": "s19",
+   "scene": "stations",
+   "start": 42.45,
+   "end": 46.3,
+   "line": "Espanya is the closest metro. Rocafort and Poble Sec are close too.",
+   "tone": "light"
+  },
+  {
+   "id": "s20",
+   "scene": "metro",
+   "start": 46.3,
+   "end": 48.92,
+   "line": "And the metro runs all night, so you can get home.",
+   "tone": "light"
+  },
+  {
+   "id": "s21",
+   "scene": "turnback",
+   "start": 48.92,
+   "end": 51.17,
+   "line": "Send this to whoever's planning to climb that hill.",
+   "tone": "light"
+  },
+  {
+   "id": "s22",
+   "scene": "endplate",
+   "start": 51.17,
+   "end": 53.6,
+   "line": "Follow for more.",
+   "tone": "light"
+  }
+ ],
+ "fx": [
+  {
+   "t": 0,
+   "n": "thud",
+   "g": -16
+  },
+  {
+   "t": 3.02,
+   "n": "whoosh",
+   "g": -11
+  },
+  {
+   "t": 5.4,
+   "n": "stamp",
+   "g": -20
+  },
+  {
+   "t": 6.59,
+   "n": "pop",
+   "g": -16
+  },
+  {
+   "t": 7.97,
+   "n": "whoosh",
+   "g": -9
+  },
+  {
+   "t": 10.37,
+   "n": "ding",
+   "g": -18
+  },
+  {
+   "t": 12.5,
+   "n": "pop",
+   "g": -20
+  },
+  {
+   "t": 16.63,
+   "n": "thud",
+   "g": -20
+  },
+  {
+   "t": 20.34,
+   "n": "click",
+   "g": -15
+  },
+  {
+   "t": 22.01,
+   "n": "click",
+   "g": -15
+  },
+  {
+   "t": 26.27,
+   "n": "ding",
+   "g": -20
+  },
+  {
+   "t": 28.63,
+   "n": "whoosh",
+   "g": -11
+  },
+  {
+   "t": 32.12,
+   "n": "cash",
+   "g": -17
+  },
+  {
+   "t": 34.59,
+   "n": "whoosh",
+   "g": -9
+  },
+  {
+   "t": 35.68,
+   "n": "pop",
+   "g": -16
+  },
+  {
+   "t": 40.91,
+   "n": "stamp",
+   "g": -18
+  },
+  {
+   "t": 41.36,
+   "n": "stamp",
+   "g": -18
+  },
+  {
+   "t": 42.55,
+   "n": "pop",
+   "g": -17
+  },
+  {
+   "t": 44.19,
+   "n": "pop",
+   "g": -19
+  },
+  {
+   "t": 44.85,
+   "n": "pop",
+   "g": -19
+  },
+  {
+   "t": 46.35,
+   "n": "train",
+   "g": -20
+  },
+  {
+   "t": 51.17,
+   "n": "thud",
+   "g": -18
+  }
+ ]
+}

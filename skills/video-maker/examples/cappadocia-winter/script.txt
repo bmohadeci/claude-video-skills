@@ -1,0 +1,6 @@
+# lang: en
+h1 | You know the balloons. Seen Cappadocia under snow?
+b2 | Wind, rain and ice carved this soft volcanic rock.
+b3 | People dug homes into it. Some are hotels now.
+b4 | Balloons rise when winds allow.
+b5 | Would you go in winter?

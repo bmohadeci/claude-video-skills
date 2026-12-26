@@ -1,0 +1,10 @@
+# lang: en
+h1 | Here is how our third quarter went.
+h2 | The short version, in under half a minute.
+s1 | We published more articles than ever.
+s2 | And readers stayed with them for longer.
+c1 | Search brought in the most new readers.
+c2 | It was also the channel that grew fastest.
+n1 | Next quarter, we will focus on three things.
+n2 | Each one builds on what worked this time.
+end | Thank you for your time. Questions are welcome.

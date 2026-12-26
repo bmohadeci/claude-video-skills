@@ -1,0 +1,25 @@
+{
+  "prefix": "cw",
+  "tail": 0.35,
+  "end_card": 0,
+  "cap_y": 1290,
+  "hook": {
+    "until": 4.59,
+    "y": 330,
+    "lines": [
+      { "text": "You know the balloons.", "size": 66, "gap": 118 },
+      { "text": "Seen Cappadocia", "size": 90, "gap": 150 },
+      { "text": "under snow?", "font": "serif", "size": 150, "color": "ink", "bg": "sun" }
+    ]
+  },
+  "fx": [],
+  "voice_end": 18.415,
+  "duration": 18.765,
+  "shots": [
+    { "id": "h1", "start": 0, "end": 4.59, "scene": "valley", "set": "paper" },
+    { "id": "b2", "start": 4.59, "end": 9.008, "scene": "pillar", "set": "paper" },
+    { "id": "b3", "start": 9.008, "end": 13.511, "scene": "caves", "tone": "dark" },
+    { "id": "b4", "start": 13.511, "end": 16.19, "scene": "rise", "set": "paper" },
+    { "id": "b5", "start": 16.19, "end": 18.765, "scene": "sunrise", "set": "paper" }
+  ]
+}

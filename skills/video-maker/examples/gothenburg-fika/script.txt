@@ -1,0 +1,6 @@
+# lang: en
+h1 | In Sweden, the coffee break has its own word.
+b2 | Fika: coffee, something sweet, good company.
+b3 | In Gothenburg's old Haga: giant cinnamon buns.
+b4 | They even get a day: 4 October.
+b5 | When did you last stop?

@@ -1,0 +1,12 @@
+{
+  "name": "claude-video-skills",
+  "owner": { "name": "Bahman" },
+  "metadata": { "description": "Video creation skills for Claude Code, with an example of every style." },
+  "plugins": [
+    {
+      "name": "video-skills",
+      "source": "./",
+      "description": "Make Shorts, Reels and long explainer films with Claude in 37 visual styles, with scripts, narration, captions and a setup check."
+    }
+  ]
+}

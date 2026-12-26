@@ -1,0 +1,52 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+html,body{margin:0;background:#000}canvas{display:block}iframe{position:absolute;left:-5000px;top:0;width:1080px;height:1920px;border:0}
+</style></head><body><canvas id="c" width="1080" height="1920"></canvas>
+<iframe id="pg" src="page.html"></iframe>
+<script>
+// Collage-v2 thumbnails. Copy to shorts/<slug>/thumbs.html; options come from thumbs-v2.json next to it.
+// Option 0 is always frame 0 of the reel (the cover). Others: a Blender frame + words, inside the 3:4 grid crop (y 240 to 1680).
+let BR, COL;   // from the project's brand.json
+const W = 1080, H = 1920, ctx = document.getElementById('c').getContext('2d');
+const IM = {}; let CFG, OPTIONS = [], PG;
+const load = s => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { console.error('missing picture ' + s); ok(null); }; i.src = s; });
+window.ready = (async () => {
+  BR = await (await fetch('../../brand.json')).json(); const C = BR.colors;
+  COL = { sun: C.highlight, tang: C.alert, ink: C.ink, paper: C.paper, white: '#fff', cobalt: C.panel };
+  for (const [fam, key] of [['Head', 'headline'], ['Label', 'label'], ['Serif', 'serif']])
+    for (const [src, weight] of BR.fonts[key] || []) document.fonts.add(await new FontFace(fam, `url("../../${encodeURI(src)}")`, { weight: String(weight) }).load());
+  CFG = await (await fetch('thumbs-v2.json')).json();
+  OPTIONS = [{ id: 'a-frame0', note: 'Frame 0 of the reel (the cover).' }, ...CFG.options];
+  IM.logo = BR.corner === 'logo' && BR.logo ? await load('../../' + BR.logo.light) : null;
+  for (const o of CFG.options) IM[o.id] = await load(o.src);
+  const f = document.getElementById('pg');
+  if (!f.contentWindow || !f.contentWindow.ready) await new Promise(ok => f.addEventListener('load', ok, { once: true }));
+  PG = f.contentWindow; await PG.ready;
+})();
+function cover(im, zoom = 1, fx = .5, fy = .5) {
+  const s = Math.max(W / im.width, H / im.height) * zoom, dw = im.width * s, dh = im.height * s;
+  ctx.drawImage(im, (W - dw) * fx, (H - dh) * fy, dw, dh);
+}
+function word(w) {
+  ctx.save(); ctx.translate(w.x ?? 540, w.y); ctx.rotate((w.rot || 0) * Math.PI / 180);
+  const serif = w.font === 'serif', mono = w.font === 'mono';
+  ctx.font = serif ? `${w.size}px Serif` : mono ? `700 ${w.size}px Label` : `800 ${w.size}px Head`;
+  ctx.letterSpacing = serif ? '0px' : mono ? '2px' : '-3px'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (w.bg) {
+    const tw = ctx.measureText(w.text).width + 80, th = w.size * 1.45;
+    ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 22; ctx.shadowOffsetY = 10; ctx.fillStyle = COL[w.bg] || w.bg; ctx.fillRect(-tw / 2, -th / 2, tw, th);
+    ctx.shadowColor = 'transparent';
+  } else { ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 8; }
+  ctx.fillStyle = COL[w.color] || w.color || '#fff'; ctx.fillText(w.text, 0, w.size * .04); ctx.restore();
+}
+async function frameAt(t) { await PG.renderAt(t); ctx.clearRect(0, 0, W, H); ctx.drawImage(PG.document.getElementById('c'), 0, 0, W, H); }
+async function drawOption(i) {
+  await window.ready; ctx.fillStyle = '#101114'; ctx.fillRect(0, 0, W, H);
+  if (i === 0) return frameAt(0);
+  const o = OPTIONS[i]; cover(IM[o.id], o.zoom || 1, o.fx ?? .5, o.fy ?? .5);
+  if (o.shade) { const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.5, `rgba(0,0,0,${o.shade})`); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
+  if (IM.logo) { const lw = 250; ctx.drawImage(IM.logo, 56, 90, lw, IM.logo.height * lw / IM.logo.width); }
+  o.words.forEach(word);
+}
+</script></body></html>

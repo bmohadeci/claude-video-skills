@@ -1,0 +1,130 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+html,body{margin:0;background:#000}canvas{display:block}
+</style></head><body><canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// Thumbnail options, rendered by build/thumbs_short.mjs (and automatically with every video render). EDIT SRC (pictures) and COPY (words, crops); colours, fonts and logo come from the project's brand.json.
+// The picture always fills the frame and the words sit on it. Three layouts: A reaction, B proof (a screenshot as proof), C evidence (source pages).
+// Leave a picture or a line empty to drop that element; delete a layout from OPTIONS to make fewer.
+const SRC = {
+  face:  '',     // A and C: a real frame with a person's reaction or the topic's strongest picture (e.g. '../../assets/frames/<clip>/0040.jpg')
+  back:  '',     // B: the background photo behind the proof card
+  proof: '',     // B: the screenshot that proves the point (e.g. 'img/search-1.png')
+  doc1:  '',     // C: first source page capture (e.g. 'img/pub-1.png')
+  doc2:  '',     // C: second source page capture, optional
+  logo:  '',     // empty = the brand's logo
+};
+// Line two must be short (one word) for the sticker to fit beside it; with no room the sticker is left out.
+const COPY = {
+  a: { line1: 'LINE ONE', line2: 'LINE TWO.', sticker: 'MYTH?', key: 'KEY PHRASE?', proofLabel: '', tiles: [] },   // tiles: [['LABEL', 'VALUE'], ...] up to 3
+  b: { line1: 'LINE ONE', line2: 'LINE TWO?', sticker: 'MYTH?', key: 'KEY PHRASE', pill: '',
+       crop: null,   // [sx, sy, sw, sh] of the proof image to show; null = the whole image
+       ring: null },  // [x, y, w, h] in proof-image pixels to ring in the accent colour (a price, a line); null = no ring
+  c: { line1: 'QUESTION LINE', key: 'KEY PHRASE?', stamp: 'WE CHECKED',
+       doc1: { crop: null, pill: '' }, doc2: { crop: null, pill: '' } },
+};
+
+const W = 1080, H = 1920, ctx = document.getElementById('c').getContext('2d');
+let ACCENT, ACCENT2, HIGHLIGHT, ALERT, PANEL;
+const IM = {};
+const load = s => new Promise(ok => { if (!s) return ok(null); const i = new Image(); i.onload = () => ok(i); i.onerror = () => { console.error('missing picture ' + s); ok(null); }; i.src = s; });
+window.ready = (async () => {
+  const B = await (await fetch('../../brand.json')).json();
+  ({ accent: ACCENT, accent2: ACCENT2, highlight: HIGHLIGHT, alert: ALERT, panel: PANEL } = B.colors);
+  B.logo = B.corner === 'logo' ? B.logo.light : '';
+  for (const [fam, files] of [['Head', B.fonts.headline], ['Label', B.fonts.label]])
+    for (const [src, weight] of files) { try { document.fonts.add(await new FontFace(fam, String(src).startsWith("local:") ? `local("${String(src).slice(6)}")` : `url("../../${encodeURI(src)}")`, { weight: String(weight) }).load()); } catch (e) { console.error('missing font ' + src); } }
+  for (const k in SRC) IM[k] = await load(SRC[k] || (k === 'logo' && B.logo ? '../../' + B.logo : ''));
+})();
+
+function cover(im, x, y, w, h, zoom = 1, fx = .5, fy = .5) {
+  if (!im) return;
+  const s = Math.max(w / im.width, h / im.height) * zoom, dw = im.width * s, dh = im.height * s;
+  ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip(); ctx.drawImage(im, x + (w - dw) * fx, y + (h - dh) * fy, dw, dh); ctx.restore();
+}
+function shadow(b, col = 'rgba(0,0,0,.45)', oy = 10) { ctx.shadowColor = col; ctx.shadowBlur = b; ctx.shadowOffsetY = oy; }
+function word(s, x, y, size, col = '#fff', o = {}) {   // headline word: Head 700, outline at most 4 px visible + soft shadow; o.max shrinks it to fit
+  if (o.max) size = fit(s, size, o.max, o);
+  ctx.save(); ctx.font = `${o.weight || 700} ${size}px ${o.font || 'Head'}`; ctx.textAlign = o.align || 'left'; ctx.textBaseline = 'alphabetic'; ctx.letterSpacing = (o.track ?? -2) + 'px';
+  if (o.outline !== false) { ctx.save(); shadow(18, 'rgba(0,0,0,.5)', 4); ctx.lineJoin = 'round'; ctx.lineWidth = 8; ctx.strokeStyle = PANEL; ctx.strokeText(s, x, y); ctx.restore(); }
+  ctx.fillStyle = col; ctx.fillText(s, x, y); const w = ctx.measureText(s).width; ctx.restore(); return w;
+}
+function fit(s, size, max, o = {}) { return Math.min(size, size * max / measure(s, size, o)); }
+function measure(s, size, o = {}) { ctx.save(); ctx.font = `${o.weight || 700} ${size}px ${o.font || 'Head'}`; ctx.letterSpacing = (o.track ?? -2) + 'px'; const w = ctx.measureText(s).width; ctx.restore(); return w; }
+function box(x, y, w, h, fill, rot = 0, o = {}) {
+  ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.rotate(rot * Math.PI / 180);
+  if (o.drop !== false) { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(-w / 2 + 14, -h / 2 + 14, w, h); }
+  if (o.border) { ctx.fillStyle = o.border; ctx.fillRect(-w / 2 - o.bw, -h / 2 - o.bw, w + o.bw * 2, h + o.bw * 2); }
+  ctx.fillStyle = fill; ctx.fillRect(-w / 2, -h / 2, w, h); ctx.restore();
+}
+function tilted(rot, cx, cy, fn) { ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot * Math.PI / 180); fn(); ctx.restore(); }
+function rr(x, y, w, h, r, fill) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fillStyle = fill; ctx.fill(); }
+function logo() { if (!IM.logo) return; const w = 250, h = IM.logo.height * w / IM.logo.width; ctx.save(); shadow(20, 'rgba(0,0,0,.5)', 4); ctx.drawImage(IM.logo, 56, 90, w, h); ctx.restore(); }
+function tile(x, y, w, h, top, big) {
+  ctx.save(); shadow(16, 'rgba(0,0,0,.35)', 6); rr(x, y, w, h, 26, ACCENT); ctx.restore();
+  ctx.save(); ctx.textAlign = 'center'; ctx.fillStyle = ACCENT2; ctx.font = '800 34px Label'; ctx.letterSpacing = '2px'; ctx.fillText(top, x + w / 2, y + 56); ctx.restore();
+  word(big, x + w / 2, y + h - 30, 104, PANEL, { align: 'center', outline: false, max: w - 30, track: -3 });
+}
+function card(im, crop, cx, cy, w, rot, ring) {   // a crop of a picture on a white card, optional accent-colour ring in picture pixels
+  if (!im) return;
+  const [sx, sy, sw, sh] = crop || [0, 0, im.width, im.height], h = w * sh / sw, k = w / sw;
+  tilted(rot, cx, cy, () => { ctx.save(); shadow(44, 'rgba(0,0,0,.55)', 14); rr(-w / 2 - 12, -h / 2 - 12, w + 24, h + 24, 22, '#fff'); ctx.restore();
+    ctx.drawImage(im, sx, sy, sw, sh, -w / 2, -h / 2, w, h);
+    if (ring) { const [rx, ry, rw, rh] = ring; ctx.strokeStyle = ACCENT; ctx.lineWidth = 12; ctx.beginPath(); ctx.roundRect((rx - sx) * k - w / 2 - 18, (ry - sy) * k - h / 2 - 14, rw * k + 36, rh * k + 28, 26); ctx.stroke(); } });
+}
+function pill(s, cx, cy, bg, fg, size = 40) {
+  if (!s) return;
+  ctx.save(); ctx.font = `800 ${size}px Label`; ctx.letterSpacing = '3px'; const w = ctx.measureText(s).width + 56, h = size * 1.7;
+  shadow(16, 'rgba(0,0,0,.4)', 6); rr(cx - w / 2, cy - h / 2, w, h, h / 2, bg); ctx.shadowColor = 'transparent';
+  ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s, cx, cy + 2); ctx.restore();
+}
+function twoLinesAndSticker(l1, l2, sticker, y, rot) {   // white two-line headline with a red-bordered sticker after line two
+  const hs = Math.min(fit(l1, 200, 960), fit(l2, 200, 960));
+  word(l1, 56, y, hs);
+  const tw = word(l2, 56, y + hs * .95, hs);
+  if (!sticker) return;
+  const mx = 56 + tw + 40, mw = W - 40 - mx; if (mw < 200) return;
+  box(mx, y + hs * .95 - 150, mw, 150, '#fff', rot, { border: ALERT, bw: 10 });
+  tilted(rot, mx + mw / 2, y + hs * .95 - 75, () => word(sticker, 0, 40, 110, ALERT, { align: 'center', outline: false, max: mw - 40 }));
+}
+function keyPhrase(s, cx, y, size) {   // panel-colour words on a highlight block
+  if (!s) return;
+  const ps = fit(s, size, 900), pw = measure(s, ps) + 80, x = cx === null ? 40 : cx - pw / 2;
+  box(x, y, pw, ps * 1.15, HIGHLIGHT, -2);
+  tilted(-2, x + pw / 2, y + ps * .575, () => word(s, 0, ps * .36, ps, PANEL, { align: 'center', outline: false }));
+}
+
+const OPTIONS = [
+  { id: 'a-reaction', note: 'A real reaction filling the frame, the claim or question in white, one-word sticker, key phrase on the highlight colour, proof tiles.', draw() {
+    const c = COPY.a; ctx.fillStyle = PANEL; ctx.fillRect(0, 0, W, H);
+    cover(IM.face, 0, 0, W, H, 1.05, .5, .4); logo();
+    twoLinesAndSticker(c.line1, c.line2, c.sticker, 1150, -5);
+    keyPhrase(c.key, null, 1400, 200);
+    if (c.proofLabel) { ctx.save(); ctx.font = '800 42px Label'; ctx.letterSpacing = '4px'; ctx.fillStyle = ACCENT; ctx.fillText(c.proofLabel, 60, 1690); ctx.restore(); }
+    const n = Math.min(c.tiles.length, 3), tw = (W - 112 - (n - 1) * 22) / Math.max(n, 1);
+    c.tiles.slice(0, 3).forEach(([top, big], i) => tile(56 + i * (tw + 22), 1720, tw, 170, top, big));
+  } },
+  { id: 'b-proof', note: 'A real screenshot as proof, the point ringed, the question above it; never the answer in the words.', draw() {
+    const c = COPY.b; ctx.fillStyle = PANEL; ctx.fillRect(0, 0, W, H);
+    cover(IM.back, 0, 0, W, H, 1.1); logo();
+    twoLinesAndSticker(c.line1, c.line2, c.sticker, 470, 6);
+    card(IM.proof, c.crop, 540, 1060, 980, -3, c.ring);
+    keyPhrase(c.key, W / 2, 1370, 180);
+    pill(c.pill, W / 2, 1700, ACCENT, PANEL, 40);
+  } },
+  { id: 'c-evidence', note: 'The emotion first, then the evidence: one or two source pages with what each one is.', draw() {
+    const c = COPY.c; ctx.fillStyle = PANEL; ctx.fillRect(0, 0, W, H);
+    cover(IM.face, 0, 0, W, H, 1.05, .5, .4); logo();
+    word(c.line1, 56, 1080, 140, '#fff', { max: 960 });
+    keyPhrase(c.key, null, 1120, 160);
+    const two = IM.doc1 && IM.doc2;
+    card(IM.doc1, c.doc1.crop, two ? 290 : 540, 1530, two ? 470 : 760, -4);
+    if (two) card(IM.doc2, c.doc2.crop, 790, 1545, 470, 3);
+    pill(c.doc1.pill, two ? 290 : 540, 1700, ACCENT, PANEL, 34);
+    if (two) pill(c.doc2.pill, 790, 1700, ACCENT, PANEL, 34);
+    if (c.stamp) { box(560, 1330, 460, 110, '#fff', 6, { border: ALERT, bw: 9 }); tilted(6, 790, 1385, () => word(c.stamp, 0, 26, 76, ALERT, { align: 'center', outline: false, max: 410 })); }
+  } },
+];
+async function drawOption(i) { await window.ready; ctx.save(); OPTIONS[i].draw(); ctx.restore(); }
+</script></body></html>

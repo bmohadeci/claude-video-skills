@@ -1,0 +1,25 @@
+{
+  "prefix": "ta",
+  "tail": 0.35,
+  "end_card": 0,
+  "cap_y": 1290,
+  "hook": {
+    "until": 4.1,
+    "y": 470,
+    "lines": [
+      { "text": "THE SUN DOESN'T", "size": 100, "gap": 104 },
+      { "text": "RISE FOR WEEKS", "size": 100, "gap": 150 },
+      { "text": "in Tromsø", "font": "serif", "size": 150, "color": "sun" }
+    ]
+  },
+  "fx": [],
+  "voice_end": 17.256,
+  "duration": 17.606,
+  "shots": [
+    { "id": "h1", "start": 0, "end": 4.383, "scene": "harbour", "tone": "dark" },
+    { "id": "b2", "start": 4.383, "end": 8.349, "scene": "hill", "tone": "dark" },
+    { "id": "b3", "start": 8.349, "end": 11.932, "scene": "polarsun", "tone": "dark" },
+    { "id": "b4", "start": 11.932, "end": 15.028, "scene": "cabin", "tone": "dark" },
+    { "id": "b5", "start": 15.028, "end": 17.606, "scene": "fjord", "tone": "dark" }
+  ]
+}

@@ -1,0 +1,7 @@
+# lang: en
+h1 | Why do jets cruise so high, around 35,000 feet?
+b2 | Up there, the air is less than a third as dense.
+b3 | Thinner air means less drag at the same speed.
+b4 | Jet engines also burn fuel more efficiently in the cold.
+b5 | Climb much higher, and the engines run near their limits.
+b6 | So cruising high is a balance that saves fuel.

@@ -1,0 +1,6 @@
+# lang: en
+# silent cut: subtitles carry these lines (one subtitle each, under 30 characters); brand.json silent.beat_gap = 3.0 gives each scene time to read
+h1 | Which airports were busiest?
+g1 | Air travel set a new record.
+c1 | Four US hubs make the top ten.
+d1 | Dubai and Haneda grew faster.

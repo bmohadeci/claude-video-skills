@@ -1,0 +1,25 @@
+{
+  "prefix": "ca",
+  "tail": 0.35,
+  "end_card": 0,
+  "hook": {
+    "until": 4.3,
+    "y": 210,
+    "lines": [
+      { "text": "WHY DO JETS", "size": 100, "gap": 106 },
+      { "text": "CRUISE SO HIGH?", "size": 100, "gap": 150 },
+      { "text": "around 35,000 feet", "font": "serif", "size": 128, "color": "sun" }
+    ]
+  },
+  "fx": [],
+  "voice_end": 28.23,
+  "duration": 28.58,
+  "shots": [
+    { "id": "h1", "start": 0, "end": 4.783, "scene": "cruise", "tone": "dark" },
+    { "id": "b2", "start": 4.783, "end": 10.036, "scene": "density", "tone": "light" },
+    { "id": "b3", "start": 10.036, "end": 14.436, "scene": "drag", "tone": "light" },
+    { "id": "b4", "start": 14.436, "end": 19.358, "scene": "engine", "tone": "dark" },
+    { "id": "b5", "start": 19.358, "end": 24.228, "scene": "limits", "tone": "dark" },
+    { "id": "b6", "start": 24.228, "end": 28.58, "scene": "balance", "tone": "dark" }
+  ]
+}

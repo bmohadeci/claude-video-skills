@@ -1,0 +1,6 @@
+{
+  "name": "video-short-inserts-kit",
+  "private": true,
+  "description": "three.js for the 3D inserts (breakdown, map-route). Installed by kit/setup.mjs.",
+  "dependencies": { "three": "0.169.0" }
+}

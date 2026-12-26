@@ -1,0 +1,97 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+html,body{margin:0;background:#000}canvas{display:block}
+</style></head><body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// Motion example: kinetic type, a counter card that lands in 3D, a list that cascades in, a colour wipe and a pill that turns into a tick. Silent, sample data.
+const LOOK = 'pro';
+const CAP_Y = null;
+const IMG = {};
+const END = { mode: 'none' };
+const RTL = false;
+const MBLUR = 6;
+</script>
+<script src="../../build/short-engine.js"></script>
+<script>
+const LEN = 10.2, CARD = sheet(860, 500), SOFT = '#8A9097';
+const B = { card: .45, list: 3.6, wipe: 6.2, tick: 7.45, end: 8.3 };
+
+function drawCard(t) {   // the counter card, drawn flat; plane3d tilts it
+  rr(0, 0, 860, 500, 40, '#FFFFFF');
+  rr(48, 46, 64, 64, 18, INK); ctx.beginPath(); ctx.arc(80, 78, 16, 0, 7); ctx.strokeStyle = ACCENT; ctx.lineWidth = 6; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(80, 78); ctx.lineTo(80, 68); ctx.moveTo(80, 78); ctx.lineTo(88, 82); ctx.stroke();
+  text('Approvals', 136, 66, { font: 'Label', weight: 700, size: 34, color: INK, align: 'left' });
+  text('Time saved this quarter', 136, 104, { font: 'Label', weight: 500, size: 26, color: SOFT, align: 'left' });
+  pill('● Active', 812, 78, { font: 'Label', weight: 700, size: 24, bg: 'rgba(31,138,112,.14)', color: ACCENT2, align: 'right', pad: 20 });
+  const w = rollTo(0, 1284, B.card + .45, 1.9, t, 48, 250, { size: 150, color: INK });
+  text('hours', 48 + w + 24, 284, { font: 'Label', weight: 600, size: 40, color: SOFT, align: 'left' });
+  const pts = [2, 2.4, 2.2, 3.1, 3.4, 3.2, 4.4, 4.9, 5.6, 6.8], p = eio(pr(t, B.card + .6, 1.6)), X = i => 48 + 764 * i / (pts.length - 1), Y = v => 470 - v * 20;
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 300, 48 + 764 * p + 6, 200); ctx.clip();
+  const g = ctx.createLinearGradient(0, 330, 0, 470); g.addColorStop(0, 'rgba(255,201,60,.55)'); g.addColorStop(1, 'rgba(255,201,60,0)');
+  ctx.beginPath(); pts.forEach((v, i) => ctx[i ? 'lineTo' : 'moveTo'](X(i), Y(v))); ctx.lineTo(X(9), 470); ctx.lineTo(48, 470); ctx.fillStyle = g; ctx.fill();
+  ctx.beginPath(); pts.forEach((v, i) => ctx[i ? 'lineTo' : 'moveTo'](X(i), Y(v))); ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.lineJoin = ctx.lineCap = 'round'; ctx.stroke(); ctx.restore();
+}
+function coin(x, y, r, t0, t, out) {   // round badge with a clock, pops in, drifts, leaves with the card
+  if (t < t0) return; const s = pop(t, t0, .7) * (1 - eio(pr(t, out, .3))); if (s <= 0) return;
+  ctx.save(); ctx.translate(x, y - 14 * Math.sin((t - t0) * 2)); ctx.rotate(.2 * (1 - s) + .06 * Math.sin((t - t0) * 1.6)); ctx.scale(s, s);
+  shadow(30, 'rgba(20,30,40,.25)', 12); ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fillStyle = ACCENT; ctx.fill(); ctx.shadowColor = 'transparent';
+  ctx.lineWidth = r * .12; ctx.strokeStyle = INK; ctx.beginPath(); ctx.arc(0, 0, r * .72, 0, 7); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -r * .42); ctx.moveTo(0, 0); ctx.lineTo(r * .3, r * .18); ctx.lineCap = 'round'; ctx.stroke(); ctx.restore();
+}
+const ROWS = ['Approvals in one tap', 'Receipts read for you', 'No more chasing'];
+function row(i, t) {
+  const a = B.list + .45 + i * .16, p = pop(t, a, .8), out = eio(pr(t, B.wipe - .2 + i * .05, .5)); if (t < a || t > B.wipe + 1.2) return;
+  const y = 760 + i * 170, x = 110, w = 860, h = 132;
+  ctx.save(); ctx.globalAlpha = pr(t, a, .2); const b = 14 * (1 - eo(pr(t, a, .45))); if (b > .3) ctx.filter = `blur(${b.toFixed(1)}px)`;
+  ctx.translate(x + w / 2, y + h / 2 + 220 * (1 - p) - 80 * out); ctx.rotate(.07 * (1 - p) * (i % 2 ? -1 : 1)); ctx.translate(-x - w / 2, -y - h / 2);
+  card(x, y, w, h, { r: 66, blur: 40, oy: 16, shadow: 'rgba(20,30,40,.12)' });
+  const tk = B.list + 1.15 + i * .32, on = pop(t, tk, .5);
+  ctx.save(); ctx.translate(x + 74, y + h / 2); ctx.scale(lerp(1, 1.12, Math.sin(Math.PI * pr(t, tk, .3))), lerp(1, 1.12, Math.sin(Math.PI * pr(t, tk, .3))));
+  rr(-32, -32, 64, 64, 20, t > tk ? ACCENT2 : 'rgba(17,20,24,.06)'); checkMark(0, 2, 36, eo(pr(t, tk + .05, .3)), '#fff', 7); ctx.restore();
+  text(ROWS[i], x + 136, y + h / 2 + 3, { font: 'Label', weight: 600, size: 44, color: INK, align: 'left' });
+  ctx.restore();
+}
+function nextPill(t) {   // white pill drops onto the green, then folds into a round tick
+  const a = B.wipe + .7; if (t < a) return; const p = pop(t, a, .8), f = eio(pr(t, B.tick, .5)), cx = W / 2, cy = 860;
+  const full = measure('Next up: travel requests', { font: 'Label', weight: 700, size: 46 }) + 120, h = 128, w = lerp(full, h, f);
+  ctx.save(); ctx.translate(cx, cy - 260 * (1 - p)); ctx.rotate(lerp(-.09, 0, f) + .05 * (1 - p)); ctx.scale(lerp(.9, 1, p), lerp(.9, 1, p));
+  shadow(50, 'rgba(0,30,20,.3)', 20); rr(-w / 2, -h / 2, w, h, h / 2, '#fff'); ctx.shadowColor = 'transparent';
+  if (f < .4) { ctx.globalAlpha = 1 - f / .4; text('Next up: travel requests', 0, 4, { font: 'Label', weight: 700, size: 46, color: INK }); ctx.globalAlpha = 1; }
+  checkMark(0, 4, 56, eo(pr(t, B.tick + .35, .35)), ACCENT2, 12); ctx.restore();
+}
+
+function sMain(t) {
+  ctx.fillStyle = PAPER; ctx.fillRect(0, 0, W, H);
+  glow(W * .5, 900, 620 * eo(pr(t, 0, 1)), 'rgb(255,201,60)', .42);
+  // beat 1: the counter
+  kinetic('This quarter, the team', 110, 380, .2, t, { font: 'Serif', italic: true, weight: 400, size: 64, mask: false, step: .07, color: GREY, out: B.list - .5 });
+  kinetic(['SAVED'], 104, 500, .6, t, { size: 170, weight: 700, color: INK, out: B.list - .4 });
+  if (t < B.list + .2) {
+    const p = spring(pr(t, B.card, 1.1), 7, 4.5), q = eio(pr(t, B.list - .55, .6));
+    onSheet(CARD, () => drawCard(t));
+    plane3d(CARD, { x: 430, y: 250, z: lerp(.55, 1, p) * lerp(1, .9, q), rx: lerp(58, 4, p) + 40 * q, ry: lerp(-22, -6, p), rz: lerp(-14, -3, p) + 8 * q, dx: 0, dy: lerp(240, -20, p) + 900 * q }, { alpha: pr(t, B.card, .2) * (1 - q), shadowBlur: 50, shadowOffset: 40, shadowColor: 'rgba(60,50,20,.22)' });
+    coin(900, 650, 62, B.card + 1.0, t, B.list - .6); coin(170, 1180, 48, B.card + 1.3, t, B.list - .55);
+  }
+  // beat 2: the list
+  kinetic('by cutting out', 110, 380, B.list, t, { font: 'Serif', italic: true, weight: 400, size: 64, mask: false, step: .07, color: GREY, out: B.wipe - .3 });
+  kinetic(['THE', 'WAITING.'], 104, 500, B.list + .25, t, { size: 118, weight: 700, color: INK, out: B.wipe - .25, colors: [INK, ACCENT2] });
+  for (let i = 0; i < 3; i++) row(i, t);
+  // beat 3: green wipe, the pill becomes a tick
+  peakWipe(pr(t, B.wipe, 1.0), ACCENT2);
+  if (t > B.wipe + .5 && t < B.end + .5) nextPill(t);
+  // beat 4: back to paper, the line and the logo
+  if (t > B.end) {
+    circleWipe(W / 2, 860, pr(t, B.end, .7), PAPER); glow(W * .5, 900, 620, 'rgb(255,201,60)', .42 * pr(t, B.end + .3, .6));
+    if (IM.logoD) { const s = pop(t, B.end + .35, .7), lw = 300 * s, lh = lw * IM.logoD.height / IM.logoD.width; ctx.save(); ctx.globalAlpha = pr(t, B.end + .35, .2); ctx.drawImage(IM.logoD, W / 2 - lw / 2, 640 - lh / 2, lw, lh); ctx.restore(); }
+    kinetic('Less waiting,', W / 2, 820, B.end + .5, t, { font: 'Serif', italic: true, weight: 400, size: 72, mask: false, step: .07, color: GREY, align: 'center' });
+    kinetic(['MORE', 'DOING.'], W / 2, 960, B.end + .7, t, { size: 128, weight: 700, color: INK, align: 'center', colors: [INK, ACCENT2] });
+    ctx.save(); ctx.globalAlpha = pr(t, B.end + 1.1, .4); credit('Sample data for illustration', true); ctx.restore();
+  }
+}
+function sEnd() {}
+function buildFx() { return []; }
+function setup() { BR.corner = 'none'; DUR = LEN; SC = [[0, DUR, sMain, 'd', 0]]; NOCAP = [[0, DUR]]; }
+window.ready = startShort(setup);
+</script></body></html>

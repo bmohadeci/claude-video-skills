@@ -1,0 +1,162 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+html,body{margin:0;background:#000}canvas{display:block}
+</style></head><body><canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// Thumbnail options, rendered by build/thumbs_short.mjs (and automatically with every video render). EDIT SRC (pictures) and COPY (words, crops).
+// The look (colours, fonts, logo) comes from the project's brand.json; BRAND below only holds fallbacks.
+// Three layouts: A reaction (a real reaction or the topic's strongest picture), B proof (a screenshot as proof), C evidence (source pages).
+// Leave a picture or a line empty to drop that element; delete a layout from OPTIONS to make fewer.
+const SRC = {
+  face:  '',     // A and C: a real frame with a person's reaction or the topic's strongest picture (e.g. '../../assets/frames/<clip>/0040.jpg')
+  back:  '',     // B: the background photo behind the proof card
+  proof: '',     // B: the screenshot that proves the point (e.g. 'img/search-1.png')
+  doc1:  '',     // C: first source page capture (e.g. 'img/pub-1.png')
+  doc2:  '',     // C: second source page capture, optional
+  logo:  '',     // empty = the brand's logo
+};
+// Line two must be short (one word) for the sticker to fit beside it; with no room the sticker is left out.
+const COPY = {
+  a: { line1: 'LINE ONE', line2: 'LINE TWO.', sticker: 'MYTH?', key: 'KEY PHRASE?', proofLabel: '', tiles: [] },   // tiles: [['LABEL', 'VALUE'], ...] up to 3
+  b: { line1: 'LINE ONE', line2: 'LINE TWO?', sticker: 'MYTH?', key: 'KEY PHRASE', pill: '',
+       crop: null,   // [sx, sy, sw, sh] of the proof image to show; null = the whole image
+       ring: null },  // [x, y, w, h] in proof-image pixels to ring in lime (a price, a line); null = no ring
+  c: { line1: 'QUESTION LINE', key: 'KEY PHRASE?', stamp: 'WE CHECKED',
+       doc1: { crop: null, pill: '' }, doc2: { crop: null, pill: '' } },
+};
+
+const BRAND = {   // fallbacks only: brand.json in the project folder wins. Paths from the project folder, colours as #RRGGBB
+  logo: '',
+  colors: { accent: '#99CC00', accentDark: '#4E8507', highlight: '#FFDD00', alert: '#FF4814', panel: '#323E48' },   // accent, accent dark, highlighter, alert, panel
+  fonts: { headline: [['assets/fonts/ClashDisplay-700.woff2', 700], ['assets/fonts/ClashDisplay-600.woff2', 600]], label: [['assets/fonts/Epilogue-latin.woff2', '200 800']] },
+};
+const W = 1080, H = 1920, ctx = document.getElementById('c').getContext('2d');
+let LIME, DKGREEN, YELLOW, RED, SLATE;
+const IM = {};
+const load = s => new Promise(ok => { if (!s) return ok(null); const i = new Image(); i.onload = () => ok(i); i.onerror = () => { console.error('missing picture ' + s); ok(null); }; i.src = s; });
+let BR = {};
+window.ready = (async () => {
+  try { BR = await (await fetch('../../brand.json')).json(); } catch (e) { console.error('missing brand.json'); }
+  const B = { logo: BR.presence === 'none' ? '' : ((BR.logo && BR.logo.light) || BRAND.logo), colors: { ...BRAND.colors, ...(BR.colors || {}) },
+    fonts: { headline: (BR.fonts && BR.fonts.headline) || BRAND.fonts.headline, label: (BR.fonts && BR.fonts.label) || BRAND.fonts.label } };
+  ({ accent: LIME, accentDark: DKGREEN, highlight: YELLOW, alert: RED, panel: SLATE } = B.colors);
+  for (const [fam, files] of [['Head', B.fonts.headline], ['Label', B.fonts.label]])
+    for (const [src, weight] of files) { try { document.fonts.add(await new FontFace(fam, `url("../../${encodeURI(src)}")`, { weight: String(weight) }).load()); } catch (e) { console.error('missing font ' + src); } }
+  for (const k in SRC) IM[k] = await load(SRC[k] || (k === 'logo' && B.logo ? '../../' + B.logo : ''));
+})();
+
+function cover(im, x, y, w, h, zoom = 1, fx = .5, fy = .5) {
+  if (!im) return;
+  const s = Math.max(w / im.width, h / im.height) * zoom, dw = im.width * s, dh = im.height * s;
+  ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip(); ctx.drawImage(im, x + (w - dw) * fx, y + (h - dh) * fy, dw, dh); ctx.restore();
+}
+function shadow(b, col = 'rgba(0,0,0,.45)', oy = 10) { ctx.shadowColor = col; ctx.shadowBlur = b; ctx.shadowOffsetY = oy; }
+function word(s, x, y, size, col = '#fff', o = {}) {   // headline word: Head 700, outline at most 4 px visible + soft shadow; o.max shrinks it to fit
+  if (o.max) size = fit(s, size, o.max, o);
+  ctx.save(); ctx.font = `${o.weight || 700} ${size}px ${o.font || 'Head'}`; ctx.textAlign = o.align || 'left'; ctx.textBaseline = 'alphabetic'; ctx.letterSpacing = (o.track ?? -2) + 'px';
+  if (o.outline !== false) { ctx.save(); shadow(18, 'rgba(0,0,0,.5)', 4); ctx.lineJoin = 'round'; ctx.lineWidth = 8; ctx.strokeStyle = SLATE; ctx.strokeText(s, x, y); ctx.restore(); }
+  ctx.fillStyle = col; ctx.fillText(s, x, y); const w = ctx.measureText(s).width; ctx.restore(); return w;
+}
+function fit(s, size, max, o = {}) { return Math.min(size, size * max / measure(s, size, o)); }
+function measure(s, size, o = {}) { ctx.save(); ctx.font = `${o.weight || 700} ${size}px ${o.font || 'Head'}`; ctx.letterSpacing = (o.track ?? -2) + 'px'; const w = ctx.measureText(s).width; ctx.restore(); return w; }
+function box(x, y, w, h, fill, rot = 0, o = {}) {
+  ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.rotate(rot * Math.PI / 180);
+  if (o.drop !== false) { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(-w / 2 + 14, -h / 2 + 14, w, h); }
+  if (o.border) { ctx.fillStyle = o.border; ctx.fillRect(-w / 2 - o.bw, -h / 2 - o.bw, w + o.bw * 2, h + o.bw * 2); }
+  ctx.fillStyle = fill; ctx.fillRect(-w / 2, -h / 2, w, h); ctx.restore();
+}
+function tilted(rot, cx, cy, fn) { ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot * Math.PI / 180); fn(); ctx.restore(); }
+function rr(x, y, w, h, r, fill) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fillStyle = fill; ctx.fill(); }
+function logo() { if (!IM.logo) return; const w = 250, h = IM.logo.height * w / IM.logo.width; ctx.save(); shadow(20, 'rgba(0,0,0,.5)', 4); ctx.drawImage(IM.logo, 56, 90, w, h); ctx.restore(); }
+function fadeTo(y0, y1, col) { const g = ctx.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, col + '00'); g.addColorStop(1, col); ctx.fillStyle = g; ctx.fillRect(0, y0, W, y1 - y0); }
+function tile(x, y, w, h, top, big) {
+  ctx.save(); shadow(16, 'rgba(0,0,0,.35)', 6); rr(x, y, w, h, 26, LIME); ctx.restore();
+  ctx.save(); ctx.textAlign = 'center'; ctx.fillStyle = DKGREEN; ctx.font = '800 34px Label'; ctx.letterSpacing = '2px'; ctx.fillText(top, x + w / 2, y + 56); ctx.restore();
+  word(big, x + w / 2, y + h - 30, 104, SLATE, { align: 'center', outline: false, max: w - 30, track: -3 });
+}
+function card(im, crop, cx, cy, w, rot, ring) {   // a crop of a picture on a white card, optional lime ring in picture pixels
+  if (!im) return;
+  const [sx, sy, sw, sh] = crop || [0, 0, im.width, im.height], h = w * sh / sw, k = w / sw;
+  tilted(rot, cx, cy, () => { ctx.save(); shadow(44, 'rgba(0,0,0,.55)', 14); rr(-w / 2 - 12, -h / 2 - 12, w + 24, h + 24, 22, '#fff'); ctx.restore();
+    ctx.drawImage(im, sx, sy, sw, sh, -w / 2, -h / 2, w, h);
+    if (ring) { const [rx, ry, rw, rh] = ring; ctx.strokeStyle = LIME; ctx.lineWidth = 12; ctx.beginPath(); ctx.roundRect((rx - sx) * k - w / 2 - 18, (ry - sy) * k - h / 2 - 14, rw * k + 36, rh * k + 28, 26); ctx.stroke(); } });
+}
+function pill(s, cx, cy, bg, fg, size = 40) {
+  if (!s) return;
+  ctx.save(); ctx.font = `800 ${size}px Label`; ctx.letterSpacing = '3px'; const w = ctx.measureText(s).width + 56, h = size * 1.7;
+  shadow(16, 'rgba(0,0,0,.4)', 6); rr(cx - w / 2, cy - h / 2, w, h, h / 2, bg); ctx.shadowColor = 'transparent';
+  ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s, cx, cy + 2); ctx.restore();
+}
+function twoLinesAndSticker(l1, l2, sticker, y, rot) {   // white two-line headline with a red-bordered sticker after line two
+  const hs = Math.min(fit(l1, 200, 960), fit(l2, 200, 960));
+  word(l1, 56, y, hs);
+  const tw = word(l2, 56, y + hs * .95, hs);
+  if (!sticker) return;
+  const mx = 56 + tw + 40, mw = W - 40 - mx; if (mw < 200) return;
+  box(mx, y + hs * .95 - 150, mw, 150, '#fff', rot, { border: RED, bw: 10 });
+  tilted(rot, mx + mw / 2, y + hs * .95 - 75, () => word(sticker, 0, 40, 110, RED, { align: 'center', outline: false, max: mw - 40 }));
+}
+function keyPhrase(s, cx, y, size) {   // slate words on a yellow block
+  if (!s) return;
+  const ps = fit(s, size, 900), pw = measure(s, ps) + 80, x = cx === null ? 40 : cx - pw / 2;
+  box(x, y, pw, ps * 1.15, YELLOW, -2);
+  tilted(-2, x + pw / 2, y + ps * .575, () => word(s, 0, ps * .36, ps, SLATE, { align: 'center', outline: false }));
+}
+
+// Dark cinematic covers (for a photoreal hero shot: AI, 3D or a real macro). They beat the layouts below when the Short opens on one hero object.
+// To use them: fill DARK (pictures) and DARKCOPY (words), then change the OPTIONS line below to `const OPTIONS = OPTIONS_DARK;`.
+const DARK = { a: '', b: '', c: '' };   // e.g. 'ai/<name>/in/still.jpg' (from the project folder: '../../ai/...'), or a frame '../../assets/frames/<clip>/0075.jpg'
+const DARKCOPY = {
+  a: { l1: '', l2: '', tag: '' },   // l1 white, l2 big in the accent colour, tag an optional alert-colour pill (one word: 'HOW?')
+  b: { l1: '', l2: '', tag: '' },
+  c: { l1: '', l2: '', tag: '' },
+};
+async function darkCover(src, c, o = {}) {   // photo full-bleed, top darkening gradient, white line one, accent line two, handle at the bottom
+  const im = await load(src);
+  ctx.fillStyle = '#0B0C0F'; ctx.fillRect(0, 0, W, H); if (im) cover(im, 0, 0, W, H, o.zoom || 1, .5, o.fy ?? .5);
+  const g = ctx.createLinearGradient(0, 0, 0, 900); g.addColorStop(0, 'rgba(8,8,10,.75)'); g.addColorStop(1, 'rgba(8,8,10,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, 900);
+  const y = o.y || 380, s1 = fit(c.l1, 150, 960, { track: -3 }), s2 = fit(c.l2, o.big || 210, 960, { track: -4 });
+  if (c.l1) word(c.l1, W / 2, y, s1, '#FBFAF6', { align: 'center', outline: false, track: -3 });
+  if (c.l2) word(c.l2, W / 2, y + s2 * .98, s2, LIME, { align: 'center', outline: false, track: -4 });
+  if (c.tag) pill(c.tag, W / 2 + 230, y + s2 * 1.4, RED, '#fff', 110);
+  if (BR.handle) { ctx.save(); ctx.font = '700 40px Head'; ctx.fillStyle = '#FBFAF6'; ctx.globalAlpha = .8; ctx.textAlign = 'center'; ctx.fillText(BR.handle, W / 2, 1820); ctx.restore(); }
+}
+const OPTIONS_DARK = [
+  { id: 'a-object', note: 'The intact hero object as a riddle; matches frame 1.', async draw() { await darkCover(DARK.a, DARKCOPY.a, { zoom: 1.1, fy: .55 }); } },
+  { id: 'b-moment', note: 'The transformation mid-action with the big number and a tag.', async draw() { await darkCover(DARK.b, DARKCOPY.b, { y: 360, big: 300, zoom: 1.05, fy: .6 }); } },
+  { id: 'c-inside', note: 'The cut-away or detail, no labels.', async draw() { await darkCover(DARK.c, DARKCOPY.c, { zoom: 1.05, fy: .6 }); } },
+];
+const OPTIONS = [
+  { id: 'a-reaction', note: 'A real reaction on top, the claim or question in white, one-word sticker, key phrase on yellow, proof tiles.', draw() {
+    const c = COPY.a; ctx.fillStyle = SLATE; ctx.fillRect(0, 0, W, H);
+    cover(IM.face, 0, 0, W, 1000, 1.2, .5, .3); fadeTo(760, 1000, SLATE); logo();
+    twoLinesAndSticker(c.line1, c.line2, c.sticker, 1150, -5);
+    keyPhrase(c.key, null, 1400, 200);
+    if (c.proofLabel) { ctx.save(); ctx.font = '800 42px Label'; ctx.letterSpacing = '4px'; ctx.fillStyle = LIME; ctx.fillText(c.proofLabel, 60, 1690); ctx.restore(); }
+    const n = Math.min(c.tiles.length, 3), tw = (W - 112 - (n - 1) * 22) / Math.max(n, 1);
+    c.tiles.slice(0, 3).forEach(([top, big], i) => tile(56 + i * (tw + 22), 1720, tw, 170, top, big));
+  } },
+  { id: 'b-proof', note: 'A real screenshot as proof, the point ringed, the question above it; never the answer in the words.', draw() {
+    const c = COPY.b; ctx.fillStyle = SLATE; ctx.fillRect(0, 0, W, H);
+    cover(IM.back, 0, 0, W, H, 1.1); ctx.fillStyle = SLATE + 'B8'; ctx.fillRect(0, 0, W, H); logo();
+    twoLinesAndSticker(c.line1, c.line2, c.sticker, 470, 6);
+    card(IM.proof, c.crop, 540, 1060, 980, -3, c.ring);
+    keyPhrase(c.key, W / 2, 1370, 180);
+    pill(c.pill, W / 2, 1700, LIME, SLATE, 40);
+  } },
+  { id: 'c-evidence', note: 'The emotion first, then the evidence: one or two source pages with what each one is.', draw() {
+    const c = COPY.c; ctx.fillStyle = SLATE; ctx.fillRect(0, 0, W, H);
+    cover(IM.face, 0, 0, W, 980, 1.3, .3, .3); fadeTo(760, 980, SLATE); logo();
+    word(c.line1, 56, 1080, 140, '#fff', { max: 960 });
+    keyPhrase(c.key, null, 1120, 160);
+    const two = IM.doc1 && IM.doc2;
+    card(IM.doc1, c.doc1.crop, two ? 290 : 540, 1530, two ? 470 : 760, -4);
+    if (two) card(IM.doc2, c.doc2.crop, 790, 1545, 470, 3);
+    pill(c.doc1.pill, two ? 290 : 540, 1700, LIME, SLATE, 34);
+    if (two) pill(c.doc2.pill, 790, 1700, LIME, SLATE, 34);
+    if (c.stamp) { box(560, 1330, 460, 110, '#fff', 6, { border: RED, bw: 9 }); tilted(6, 790, 1385, () => word(c.stamp, 0, 26, 76, RED, { align: 'center', outline: false, max: 410 })); }
+  } },
+];
+async function drawOption(i) { await window.ready; ctx.save(); await OPTIONS[i].draw(); ctx.restore(); }
+</script></body></html>

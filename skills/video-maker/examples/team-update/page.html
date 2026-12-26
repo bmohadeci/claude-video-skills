@@ -1,0 +1,79 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+html,body{margin:0;background:#000}canvas{display:block}
+</style></head><body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script>
+// Example: a quarterly team update for a manager, professional look, horizontal. All figures are fictional sample data.
+const LOOK = 'pro';
+const CAP_Y = null;
+const IMG = { desk: 'img/desk.jpg', plant: 'img/plant.jpg' };
+const END = { mode: 'close', line: 'Thank you · Questions welcome' };
+const RTL = false;
+</script>
+<script src="../../build/short-engine.js"></script>
+<script>
+const M = () => W * .07;
+const SAMPLE = 'Sample data for illustration';
+const paper = () => { ctx.fillStyle = PAPER; ctx.fillRect(0, 0, W, H); };
+
+function sTitle(t, a, b) {   // dark desk photo, slow push, title block on the left
+  cover(IM.desk, 0, 0, W, H, .62, .5, 1.04 + .06 * pr(t, a, b - a));
+  scrim('left', .86);
+  kicker('Quarterly update · Q3', M(), H * .40, a + .3, t, { color: 'rgba(255,255,255,.82)' });
+  title('Content team', M(), H * .40 + 104, a + .55, t, { color: '#fff', size: 104 });
+  title('July to September', M(), H * .40 + 196, a + .8, t, { color: 'rgba(255,255,255,.7)', size: 40, font: 'Label', weight: 500 });
+  credit('Photo: Unsplash via Wikimedia Commons, CC0');
+}
+
+function sStats(t, a, b) {   // three numbers counting up
+  paper();
+  kicker('Q3 at a glance', M(), 190, a + .1, t);
+  title('Output and reach both rose', M(), 276, a + .25, t, { size: 66 });
+  const gap = 48, cw = (W - 2 * M() - 2 * gap) / 3, y = 400, ch = 330;
+  statCard(148, 'Articles published', M(), y, cw, ch, a + .6, t);
+  statCard(32, 'More readers than Q2', M() + cw + gap, y, cw, ch, a + .85, t, { fmt: n => '+' + Math.round(n) + '%', rule: ACCENT2 });
+  statCard(220, 'Average reading time', M() + 2 * (cw + gap), y, cw, ch, a + 1.1, t, { from: 120, fmt: n => Math.floor(n / 60) + ':' + String(Math.round(n) % 60).padStart(2, '0'), rule: PANEL });
+  credit(SAMPLE, true);
+}
+
+function sChart(t, a, b) {   // new readers by channel
+  paper();
+  kicker('New readers by channel, thousands', M(), 190, a + .1, t);
+  title('Search leads, social follows', M(), 276, a + .25, t, { size: 66 });
+  bars([['Search', 42], ['Social', 27], ['Newsletter', 18], ['Direct', 11]], M(), 400, W - 2 * M(), a + .6, t,
+    { hi: 0, bh: 72, gap: 40, size: 40, labelW: 300, fmt: v => Math.round(v) + 'k' });
+  credit(SAMPLE, true);
+}
+
+function sNext(t, a, b) {   // priorities on the left, photo on the right
+  paper();
+  const px = W * .58, p = rise(t, a, .8);
+  ctx.save(); ctx.globalAlpha = p; cover(IM.plant, px, 0, W - px, H, .45, .55, 1.06 - .04 * pr(t, a, b - a)); ctx.restore();
+  kicker('Q4 plan', M(), 250, a + .2, t);
+  title('Three priorities', M(), 336, a + .35, t, { size: 74 });
+  bullets(['Refresh the 20 most-read guides', 'Test two newsletter formats', 'Add video to big stories'], M(), 480, a + .8, .45, t, { size: 42, lh: 100 });
+  credit(SAMPLE, true);
+}
+
+function sEnd(t, a, b) {
+  paper();
+  const p = rise(t, a, .6), cy = H * .44;
+  ctx.save(); ctx.globalAlpha = p;
+  if (IM.logoD) { const lw = 420, lh = lw * IM.logoD.height / IM.logoD.width; ctx.drawImage(IM.logoD, W / 2 - lw / 2, cy - lh / 2 - 30 * (1 - p), lw, lh); }
+  else text(BR.name, W / 2, cy, { size: 110, color: INK });
+  ctx.restore();
+  title(END.line, W / 2, cy + 150, a + .35, t, { align: 'center', size: 52, weight: 600, font: 'Label', color: GREY });
+}
+
+function buildFx() { return []; }
+
+function setup() {
+  T = { stats: Wt('We'), chart: Wt('Search'), next: Wt('Next'), end: Wt('Thank') };
+  SC = [[0, cut(T.stats), sTitle, 'w', 0], [cut(T.stats), cut(T.chart), sStats, 'd', 0], [cut(T.chart), cut(T.next), sChart, 'd', 0],
+        [cut(T.next), cut(T.end), sNext, 'd', 0], [cut(T.end), DUR, sEnd, 'd', 0]];
+  NOCAP = [[cut(T.end), DUR]];
+}
+window.ready = startShort(setup);
+</script></body></html>

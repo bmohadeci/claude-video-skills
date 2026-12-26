@@ -1,0 +1,64 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+html,body{margin:0;background:#000}canvas{display:block}
+</style></head><body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script>
+// Professional page: calm crossfades, clean type, charts and subtitles, for presentations, updates and explainers.
+// Shape: the canvas size above (1920x1080 horizontal, 1080x1920 vertical, 1080x1080 square); new_short.mjs --pro sets it.
+// Helpers (title, kicker, lowerThird, bars, statCard, bullets, scrim, cover, text, pill, counter, credit, clip, Wt, cut) live in ../../build/short-engine.js.
+// EDIT: IMG, END, the scenes, setup() (T word anchors, SC scene list, NOCAP) and buildFx.
+// Colours (ACCENT, ACCENT2, ALERT, HIGHLIGHT, INK, PAPER, GREY, PANEL), fonts ('Head', 'Label', 'Serif', 'Arabic'), logo and name come from ../../brand.json.
+const LOOK = 'pro';
+const CAP_Y = null;          // subtitles sit 87% down on horizontal and at 1300 on vertical
+const IMG = { hook: 'img/hook.jpg' };
+const END = { mode: 'close', line: 'Thank you' };   // closing card: logo and one line; { mode: 'none' } drops it (remove sEnd from SC)
+const RTL = false;
+</script>
+<script src="../../build/short-engine.js"></script>
+<script>
+const M = () => WIDE ? W * .07 : 80;   // left margin for text blocks
+
+// ---------- scenes: function(t, a, b) draws the frame at time t for a scene running a..b ----------
+function sTitle(t, a, b) {   // EXAMPLE: photo with a slow push, dark gradient, kicker and title
+  cover(IM.hook, 0, 0, W, H, .5, .5, 1.03 + .05 * pr(t, a, b - a));
+  scrim(WIDE ? 'left' : 'bottom', .82);
+  kicker('Section label', M(), WIDE ? H * .42 : H * .44, a + .3, t, { color: 'rgba(255,255,255,.8)' });
+  title('Your title in one line', M(), WIDE ? H * .42 + 100 : H * .44 + 110, a + .5, t, { color: '#fff', size: WIDE ? 92 : 80 });
+  credit('Photo: Author, licence, source');
+}
+
+function sChart(t, a, b) {   // EXAMPLE: a bar chart on the brand's paper colour
+  ctx.fillStyle = PAPER; ctx.fillRect(0, 0, W, H);
+  kicker('What the numbers say', M(), WIDE ? 170 : 360, a + .1, t);
+  title('A clear headline for the chart', M(), WIDE ? 250 : 450, a + .2, t, { size: WIDE ? 64 : 60 });
+  bars([['Item A', 42], ['Item B', 35], ['Item C', 28], ['Item D', 19]], M(), WIDE ? 380 : 620, W - 2 * M(), a + .6, t, { hi: 0 });
+  credit('Source: name of the source, year', true);
+}
+
+function sEnd(t, a, b) {   // closing card: the brand's logo (or name) and one line
+  ctx.fillStyle = PAPER; ctx.fillRect(0, 0, W, H);
+  const p = rise(t, a, .6), cy = H * .44;
+  ctx.save(); ctx.globalAlpha = p;
+  if (IM.logoD) { const lw = WIDE ? 420 : 520, lh = lw * IM.logoD.height / IM.logoD.width; ctx.drawImage(IM.logoD, W / 2 - lw / 2, cy - lh / 2 - 30 * (1 - p), lw, lh); }
+  else text(BR.name, W / 2, cy, { size: 110, color: INK });
+  ctx.restore();
+  if (END.line) title(END.line, W / 2, cy + 150, a + .35, t, { align: 'center', size: 52, weight: 600, font: 'Label', color: GREY });
+}
+
+// ---------- sound cues for the mixer: {t, n, g} = time, name, gain dB; the pro look stays quiet ----------
+function buildFx() {
+  const f = [], add = (t, n, g = 0) => f.push({ t: +Math.max(0, t).toFixed(3), n, g });
+  return f;
+}
+
+function setup() {
+  DUR = +(WD.words[WD.words.length - 1].e + 3).toFixed(3);   // the closing card starts after the last word and holds 2.4 s
+  T = { chart: WD.words[Math.floor(WD.words.length / 2)].s, end: DUR - 2.4 };   // EDIT: anchor scene changes on spoken words, e.g. { chart: Wt('numbers') }
+  // scene list: [start, end, scene, logo colour 'w'|'d', 0]. Pro scenes run 4 to 8 s and crossfade; the logo is 'd' (dark) on paper scenes.
+  SC = [[0, cut(T.chart), sTitle, 'w', 0], [cut(T.chart), T.end, sChart, 'd', 0], [T.end, DUR, sEnd, 'd', 0]];   // EDIT
+  NOCAP = [[T.end, DUR]];
+}
+window.ready = startShort(setup);
+</script></body></html>

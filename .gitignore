@@ -1,0 +1,11 @@
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+kit/models/
+kit/vendor/gsap.min.js
+.env
+.env.*
+*.log
+.DS_Store
+Thumbs.db

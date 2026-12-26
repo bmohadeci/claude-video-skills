@@ -1,0 +1,182 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+html,body{margin:0;background:#000}canvas{display:block}
+</style></head><body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// Frames page for drawn reels, driven by the video-maker engine (build/render_short.mjs layout|stills|video, then mix_short.py).
+// Copy to shorts/<slug>/page.html. The picture layer is the captured line art (shorts/<slug>/timeline-v2.json + assets/frames/<prefix>-<shot>/NNNN.jpg).
+// This page adds the hook headline (frame 0 = the cover), word captions, the corner logo, an optional footnote pill and the end card.
+// Colours, fonts, corner logo or handle, CTA and the optional footnote come from the project's brand.json.
+// Shape follows the canvas: 1080×1920 (tall, the default) or 1920×1080 (wide: change the canvas width and height above).
+const c = document.getElementById('c'), ctx = c.getContext('2d'), W = c.width, H = c.height, FPS = 30, WIDE = W > H;
+// Layout in px at 1080×1920 (tall) or 1920×1080 (wide), scaled to the canvas. Wide captions are smaller and sit low.
+const L = Object.fromEntries(Object.entries(WIDE
+  ? { cap: 60, capY: 950, capMax: 1200, capW: 1320, hookY: 380, hookSans: 96, hookSerif: 136, logo: [96, 60, 220], handle: [96, 84], footY: 720, credit: [96, 860], endY: 440, endW: 760, endName: 110, ctaY: 700, cta: 56 }
+  : { cap: 84, capY: 1480, capMax: 1000, capW: 1100, hookY: 860, hookSans: 118, hookSerif: 170, logo: [56, 150, 300], handle: [56, 180], footY: 1150, credit: [58, 1388], endY: 760, endW: 1000, endName: 120, ctaY: 1060, cta: 66 }
+).map(([k, v]) => [k, Array.isArray(v) ? v.map(n => n * W / (WIDE ? 1920 : 1080)) : v * W / (WIDE ? 1920 : 1080)]));
+let BR, SUN, COBALT, TANG, INK, PAPER;   // from the project's brand.json colours: highlight, panel, alert, ink, paper
+const IMG = {};
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), pr = (t, a, d) => clamp((t - a) / d, 0, 1), lerp = (a, b, p) => a + (b - a) * p;
+const eo = x => 1 - Math.pow(1 - x, 3), eob = x => { const k = 1.2; return 1 + (k + 1) * Math.pow(x - 1, 3) + k * Math.pow(x - 1, 2); };
+const cache = new Map();
+const load = u => { if (!cache.has(u)) cache.set(u, new Promise((ok, no) => { const i = new Image(); i.onload = () => i.decode().then(() => ok(i)); i.onerror = () => no(new Error('missing ' + u)); i.src = u; })); return cache.get(u); };
+let WD, TL, MAN = {}, IM = {}, T = {}, SC = [], CAPS = [];
+const nw = s => s.toLowerCase().replace(/[^a-z0-9-]/g, '');
+
+let LAYOUT = null;
+function lbox(kind, x, y, w, h, extra = {}) {
+  if (!LAYOUT || ctx.globalAlpha < 0.6) return;
+  const m = ctx.getTransform(), p = [[x, y], [x + w, y], [x, y + h], [x + w, y + h]].map(([a, b]) => [m.a * a + m.c * b + m.e, m.b * a + m.d * b + m.f]);
+  const xs = p.map(q => q[0]), ys = p.map(q => q[1]), x0 = Math.min(...xs), y0 = Math.min(...ys);
+  LAYOUT.push({ kind, x: x0, y: y0, w: Math.max(...xs) - x0, h: Math.max(...ys) - y0, ...extra });
+}
+function rr(x, y, w, h, r, fill) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); if (fill) { ctx.fillStyle = fill; ctx.fill(); lbox('card', x, y, w, h); } }
+const OUTLINE = 8;
+const font = o => `${o.italic ? 'italic ' : ''}${o.weight || 700} ${o.size || 60}px ${o.font || 'Head'}`;
+function text(s, x, y, o = {}) {
+  ctx.save(); ctx.font = font(o); ctx.textAlign = o.align || 'center'; ctx.textBaseline = 'middle'; ctx.letterSpacing = (o.track || 0) + 'px';
+  if (o.stroke) { ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.8)'; ctx.shadowBlur = 26; ctx.shadowOffsetY = 5; ctx.lineJoin = 'round'; ctx.lineWidth = o.stroke; ctx.strokeStyle = 'rgba(16,17,20,.85)'; ctx.strokeText(s, x, y); ctx.restore(); }
+  else if (o.soft) { ctx.shadowColor = o.soft; ctx.shadowBlur = 18; ctx.shadowOffsetY = 3; }
+  if (LAYOUT) { const m = ctx.measureText(s), w = m.width, al = ctx.textAlign, x0 = al === 'center' ? x - w / 2 : al === 'right' ? x - w : x; lbox('text', x0, y - m.actualBoundingBoxAscent, w, m.actualBoundingBoxAscent + m.actualBoundingBoxDescent, { s }); }
+  ctx.fillStyle = o.color || '#fff'; ctx.fillText(s, x, y); ctx.restore();
+}
+function measure(s, o = {}) { ctx.save(); ctx.font = font(o); ctx.letterSpacing = (o.track || 0) + 'px'; const w = ctx.measureText(s).width; ctx.restore(); return w; }
+function pill(s, x, y, o = {}) {
+  const pad = o.pad || 26, h = o.h || (o.size || 40) * 1.75, w = measure(s, o) + pad * 2, x0 = x - w / 2;
+  rr(x0, y - h / 2, w, h, h / 2, o.bg || SUN); text(s, x0 + w / 2, y + 2, { ...o, align: 'center', color: o.color || INK }); return w;
+}
+
+// ---------- the line-art picture layer ----------
+async function plate(s, t) {
+  const name = `${TL.prefix}-${s.id}`, n = MAN[name];
+  if (!n) throw new Error('no frames for ' + name + ' (capture it with tools/capture_shot.sh and list it in the manifest)');
+  const k = clamp(Math.floor((t - s.start) * FPS + 1e-6), 0, n - 1);
+  const im = await load(`../../assets/frames/${name}/${String(k + 1).padStart(4, '0')}.jpg`);
+  ctx.drawImage(im, 0, 0, W, H);
+}
+const dark = s => (s.tone || ({ paper: 'light' }[s.set || 'paper'] || 'dark')) === 'dark';
+
+// ---------- hook headline (frame 0 = the cover): headline-font lines plus at most one Instrument Serif italic word-line ----------
+function hook(t) {
+  const hk = TL.hook; if (!hk || t >= hk.until) return;
+  const out = 1 - pr(t, hk.until - .25, .25), dk = dark(SC[0]);
+  ctx.save(); ctx.globalAlpha = out;
+  let y = hk.y || L.hookY;
+  for (const l of hk.lines) {
+    const serif = l.font === 'serif', size = l.size || (serif ? L.hookSerif : L.hookSans);
+    const o = serif ? { font: 'Serif', italic: true, weight: 400, size } : { size, weight: 800 };
+    const col = l.color ? ({ sun: SUN, tang: TANG, ink: INK, paper: PAPER, white: '#fff' }[l.color] || l.color) : (dk ? '#fff' : INK);
+    const land = l.t0 != null && t > 0 ? eob(pr(t, l.t0, .35)) : 1;   // frame 0 shows every line (the cover)
+    ctx.save(); ctx.translate(W / 2, y); ctx.scale(lerp(.92, 1, land), lerp(.92, 1, land));
+    if (l.bg) { const w = measure(l.text, o) + 70, h = size * 1.15; ctx.save(); ctx.rotate(l.rot || -.02); rr(-w / 2, -h / 2, w, h, 8, { sun: SUN, paper: PAPER, ink: INK }[l.bg] || l.bg); ctx.restore(); }
+    text(l.text, 0, serif ? size * .06 : 4, { ...o, color: col, soft: dk && !l.bg ? 'rgba(0,0,0,.55)' : null });
+    ctx.restore();
+    y += (l.gap || size * 1.02);
+  }
+  ctx.restore();
+}
+
+// ---------- captions: 2 or 3 words, 84 px in a tall frame and 60 px in a wide one; on paper ink type with the spoken word on a sun highlighter, on dark sets white with the spoken word in sun ----------
+const capText = s => s.replace(/"/g, '').replace(/\.\.\./g, '').replace(/([^.][.,:?]|^[.,])$/, m => m.slice(0, -1)).replace(/[.]$/, '').toUpperCase();
+function captions(t, s) {
+  const dk = dark(s), y = s.cap_y || TL.cap_y || L.capY, size = L.cap, k = size / 84, gap = 22 * k;
+  for (let i = 0; i < CAPS.length; i++) {
+    const cp = CAPS[i], a = cp[0].s - .04, b = CAPS[i + 1] ? CAPS[i + 1][0].s - .04 : cp[cp.length - 1].e + .8;
+    if (t < a || t >= b) continue;
+    const words = cp.map(x => capText(x.w)), ws = words.map(w => measure(w, { size, weight: 800 }));
+    const total = ws.reduce((p, q) => p + q, 0) + gap * (words.length - 1), sc = Math.min(1, L.capMax / total) * (0.94 + 0.06 * eo(pr(t, a, .18)));
+    ctx.save(); ctx.translate(W / 2, y); ctx.scale(sc, sc);
+    let x = -total / 2;
+    cp.forEach((wd, j) => {
+      const on = t >= wd.s - .03, now = on && (j === cp.length - 1 || t < cp[j + 1].s - .03);
+      ctx.save(); ctx.translate(x + ws[j] / 2, 0);
+      if (dk) text(words[j], 0, 0, { size, weight: 800, color: now ? SUN : '#fff', stroke: OUTLINE * k });
+      else {
+        if (now) { ctx.save(); ctx.rotate(-.012); rr(-ws[j] / 2 - 12 * k, -size * .5, ws[j] + 24 * k, size * 1.0, 6 * k, SUN); ctx.restore(); }
+        text(words[j], 0, 2 * k, { size, weight: 800, color: INK });
+      }
+      ctx.restore(); x += ws[j] + gap;
+    });
+    ctx.restore(); return;
+  }
+}
+function logo() {   // corner mark from brand.json: "logo", "handle" or "none"
+  if (BR.corner === 'handle' && BR.handle) { text(BR.handle, L.handle[0], L.handle[1], { font: 'Label', weight: 800, size: 34, align: 'left', color: '#fff', stroke: 6 }); return; }
+  const im = IM.logoW; if (!im) return; const [lx, ly, lw] = L.logo, lh = lw * im.height / im.width;
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 14; ctx.drawImage(im, lx, ly, lw, lh); lbox('icon', lx, ly, lw, lh, { s: 'corner logo' }); ctx.restore();
+}
+function footnote(t) {   // optional brand.json mention.footnote: text only, under a second, on the spoken brand name
+  const fn = BR.mention && BR.mention.footnote;
+  if (!fn || T.brand == null || t < T.brand - .04 || t >= T.brand + .8) return; const q = eo(pr(t, T.brand - .04, .15)), out = 1 - pr(t, T.brand + .65, .15);
+  ctx.save(); ctx.globalAlpha = out; ctx.translate(W / 2, TL.footnote_y || L.footY); ctx.scale(lerp(.8, 1, q), lerp(.8, 1, q)); ctx.rotate(-.015);
+  pill(fn, 0, 0, { font: 'Label', size: 38, bg: TANG, color: '#fff', pad: 30 }); ctx.restore();
+}
+function credits(t, s) {   // per-shot credit line (Commons CC BY photos shown on screen), Space Mono on a soft ink backing above the bottom safe area
+  if (!s.credit) return; const o = { font: 'Label', weight: 700, size: 24 }, w = measure(s.credit, o) + 30;
+  const [x, y] = L.credit; rr(x, y - 20, w, 40, 20, 'rgba(16,17,20,.55)'); text(s.credit, x + 14, y + 1, { ...o, color: '#fff', align: 'left' });
+}
+function endCard(t, a) {   // the brand's logo (or name) and its CTA pill; needs a dark last shot. A timeline with end_card 0 has none.
+  const p = eob(pr(t, a, .45)), im = IM.endLogo;
+  ctx.save(); ctx.globalAlpha = pr(t, a, .15); ctx.translate(W / 2, L.endY); ctx.scale(lerp(.85, 1, p), lerp(.85, 1, p)); ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 30;
+  if (im) { const lw = L.endW, lh = lw * im.height / im.width; ctx.drawImage(im, -lw / 2, -lh / 2, lw, lh); } else text(BR.name, 0, 0, { size: L.endName, weight: 800, stroke: OUTLINE });
+  ctx.restore();
+  const q = eob(pr(t, a + .3, .35)); if (t >= a + .3) { ctx.save(); ctx.globalAlpha = pr(t, a + .3, .12); ctx.translate(W / 2, L.ctaY); ctx.scale(lerp(.85, 1, q), lerp(.85, 1, q)); pill(BR.cta, 0, 0, { size: L.cta, weight: 800, bg: SUN, color: INK }); ctx.restore(); }
+}
+
+function buildFx() {
+  const f = [], add = (t, n, g = 0) => f.push({ t: +Math.max(0, t).toFixed(3), n, g });
+  for (const x of (TL.fx || [])) add(x.t, x.n, x.g ?? -14);
+  add(TL.voice_end + .3, 'pop', -10);
+  return f.sort((p, q) => p.t - q.t);
+}
+
+window.ready = (async () => {
+  WD = await (await fetch('words.json')).json();
+  BR = await (await fetch('../../brand.json')).json();
+  ({ highlight: SUN, panel: COBALT, alert: TANG, ink: INK, paper: PAPER } = BR.colors);
+  for (const [fam, key] of [['Head', 'headline'], ['Label', 'label'], ['Serif', 'serif']])
+    for (const [src, weight] of BR.fonts[key] || []) document.fonts.add(await new FontFace(fam, `url("../../${encodeURI(src)}")`, { weight: String(weight), style: fam === 'Serif' ? 'italic' : 'normal' }).load());
+  if (BR.corner === 'logo' && BR.logo) { IMG.logoW = '../../' + BR.logo.light; IMG.endLogo = '../../' + BR.logo.light; }
+  TL = await (await fetch('timeline-v2.json')).json();
+  MAN = await (await fetch(`../../assets/frames/${TL.prefix}-manifest.json`)).json();
+  for (const [k, u] of Object.entries(IMG)) IM[k] = await load(u);
+  const bn = nw(BR.spoken_name || BR.name || ''), bw = bn && WD.words.find(x => nw(x.w) === bn); T.brand = bw ? bw.s : null;   // the footnote pops on the spoken brand name (one word)
+  SC = TL.shots.map(s => ({ ...s }));
+  // captions: phrases split at punctuation and pauses, then groups of 2 or 3 words that fit; none while the hook headline says the same words
+  const c0 = TL.hook ? TL.hook.until - .01 : -1, c1 = TL.voice_end;
+  const CAPW = L.capW, gw = g => g.reduce((m, x) => m + measure(capText(x.w), { size: L.cap, weight: 800 }), 0) + 22 * L.cap / 84 * (g.length - 1);
+  const parts = n => n <= 1 ? [[n]] : n === 2 ? [[2]] : n === 3 ? [[3]] : [...parts(n - 2).map(p => [2, ...p]), ...parts(n - 3).map(p => [3, ...p])].filter(p => !p.includes(1));
+  const phrases = []; let ph = [];
+  WD.words.filter(x => x.s >= c0 && x.s < c1).forEach((x, i, A) => { ph.push(x); const nx = A[i + 1]; if (!nx || /[.?!,:…]"?$/.test(x.w) || nx.s - x.e > .3) { phrases.push(ph); ph = []; } });
+  CAPS = [];
+  for (const p of phrases) {
+    const cutp = sizes => { let k = 0; return sizes.map(n => p.slice(k, k += n)); };
+    const ranked = parts(p.length).map(cutp).sort((A, B) => (Math.max(...A.map(gw)) > CAPW) - (Math.max(...B.map(gw)) > CAPW) || A.length - B.length || Math.max(...A.map(gw)) - Math.max(...B.map(gw)));
+    CAPS.push(...ranked[0]);
+  }
+  // a lone word joins a neighbour only inside one sentence and one shot, so a caption never spans a full stop or a cut
+  const joins = (A, B) => !/[.?!…]"?$/.test(A[A.length - 1].w) && !SC.some(s => s.start > A[A.length - 1].s + 1e-3 && s.start <= B[0].s + .05);
+  for (let i = 0; i < CAPS.length; i++) if (CAPS[i].length === 1) {
+    const nx = CAPS[i + 1], pv = CAPS[i - 1];
+    if (pv && pv.length < 3 && joins(pv, CAPS[i]) && gw([...pv, ...CAPS[i]]) <= CAPW) { pv.push(...CAPS[i]); CAPS.splice(i--, 1); }
+    else if (nx && nx.length < 3 && joins(CAPS[i], nx) && gw([...CAPS[i], ...nx]) <= CAPW) { nx.unshift(...CAPS[i]); CAPS.splice(i--, 1); }
+  }
+  window.CAPS_TXT = CAPS.map(g => g.map(x => x.w).join(' '));
+  window.TIMELINE = { duration: TL.duration, fx: buildFx(), scenes: SC.map(s => [s.start, s.end, s.id]) };
+})();
+
+window.renderAt = async t => {
+  const i = SC.findIndex(s => t >= s.start - 1e-6 && t < s.end - 1e-6), s = SC[i < 0 ? SC.length - 1 : i];
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  await plate(s, t);
+  const endA = TL.voice_end;
+  if (t >= endA) { if (TL.end_card) endCard(t, endA); logo(); return; }
+  hook(t);
+  footnote(t);
+  credits(t, s);
+  if (t > 0 && (!TL.hook || t >= TL.hook.until - .01)) captions(t, s);
+  logo();
+};
+</script></body></html>

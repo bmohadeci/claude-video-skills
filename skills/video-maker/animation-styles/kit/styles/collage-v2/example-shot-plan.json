@@ -1,0 +1,338 @@
+{
+ "_note": "Illustrative shot plan: shows every field and item type. The words and anchors are placeholders, not a real story.",
+ "prefix": "ex-01",
+ "tail": 0.35,
+ "end_card": 2.0,
+ "hook": {
+  "until": "@Night-0.04",
+  "y": 1090,
+  "lines": [
+   {
+    "text": "ONE CITY, ONE NIGHT?",
+    "size": 104,
+    "gap": 180
+   },
+   {
+    "text": "here's how.",
+    "font": "serif",
+    "size": 200,
+    "color": "sun"
+   }
+  ]
+ },
+ "fx": [
+  {
+   "t": "@market#0",
+   "n": "pop",
+   "g": -16
+  },
+  {
+   "t": "@closed",
+   "n": "pop",
+   "g": -13
+  }
+ ],
+ "shots": [
+  {
+   "id": "s01",
+   "set": "gallery",
+   "exposure": 0.2,
+   "set_opts": {
+    "rim_side": -1,
+    "wash": 90,
+    "rim_energy": 140
+   },
+   "camera": {
+    "preset": "push_in",
+    "dist0": 6.4,
+    "dist1": 5.7,
+    "z": 0.45,
+    "tz": 0.45
+   },
+   "dof": 4,
+   "items": [
+    {
+     "k": "frame",
+     "img": "img/src/old-town.jpg",
+     "at": [
+      0,
+      -0.04,
+      0.85
+     ],
+     "w": 1.75,
+     "style": "gold",
+     "spot_energy": 900
+    }
+   ]
+  },
+  {
+   "id": "s02",
+   "from": "@Night",
+   "set": "paper",
+   "camera": {
+    "preset": "truck",
+    "x0": 0.25,
+    "x1": -0.25,
+    "dist": 6.0,
+    "z": 0.2,
+    "tz": 0.2
+   },
+   "items": [
+    {
+     "k": "cutout",
+     "img": "img/cut/clock-tower.png",
+     "at": [
+      0.55,
+      -0.05,
+      -0.15
+     ],
+     "h": 2.1,
+     "gain": 1.25
+    },
+    {
+     "k": "cutout",
+     "img": "img/cut/tram.png",
+     "at": [
+      -0.2,
+      -0.25,
+      1.05
+     ],
+     "h": 0.55,
+     "slide": {
+      "t0": 0.0,
+      "t1": 1.4,
+      "from": [
+       -2.6,
+       -0.25,
+       0.75
+      ]
+     }
+    },
+    {
+     "k": "route",
+     "points": [
+      [
+       -1.3,
+       0.55
+      ],
+      [
+       0.35,
+       0.95
+      ]
+     ],
+     "at": [
+      0,
+      -0.03,
+      0
+     ],
+     "draw": [
+      0.1,
+      1.3
+     ],
+     "arc": 0.18
+    },
+    {
+     "k": "title",
+     "text": "Night walk",
+     "t0": "@walk",
+     "t1": "@market-0.05",
+     "y": 0.6,
+     "size": 0.06
+    },
+    {
+     "k": "tape",
+     "text": "6 PM - MIDNIGHT",
+     "at": [
+      -0.45,
+      -0.06,
+      0.05
+     ],
+     "rot": -4,
+     "size": 0.15,
+     "t0": "@market#0"
+    }
+   ]
+  },
+  {
+   "id": "s03",
+   "from": "@Start",
+   "set": "teal",
+   "camera": {
+    "preset": "push_in",
+    "dist0": 6.3,
+    "dist1": 5.8,
+    "z": 0.35,
+    "tz": 0.35
+   },
+   "items": [
+    {
+     "k": "icon",
+     "icon": "globe",
+     "at": [
+      0,
+      -0.03,
+      0.55
+     ],
+     "s": 1.1,
+     "width": 0.011,
+     "color": "white",
+     "draw": [
+      0.0,
+      0.9
+     ]
+    },
+    {
+     "k": "waves",
+     "at": [
+      0,
+      -0.03,
+      0.55
+     ],
+     "r0": 0.66,
+     "step": 0.13,
+     "n": 3,
+     "span": 70,
+     "t0": 0.6
+    },
+    {
+     "k": "tape",
+     "text": "OLD TOWN",
+     "at": [
+      -0.55,
+      -0.06,
+      1.35
+     ],
+     "rot": -3,
+     "size": 0.15,
+     "t0": "@town"
+    },
+    {
+     "k": "tape",
+     "text": "RIVER",
+     "at": [
+      0.5,
+      -0.06,
+      1.35
+     ],
+     "rot": 3,
+     "size": 0.15,
+     "t0": "@river"
+    },
+    {
+     "k": "tape",
+     "text": "MARKET",
+     "at": [
+      -0.55,
+      -0.06,
+      -0.3
+     ],
+     "rot": 2,
+     "size": 0.15,
+     "t0": "@market"
+    },
+    {
+     "k": "tape",
+     "text": "VIEWPOINT",
+     "at": [
+      0.5,
+      -0.06,
+      -0.3
+     ],
+     "rot": -2,
+     "size": 0.15,
+     "t0": "@viewpoint"
+    }
+   ]
+  },
+  {
+   "id": "s04",
+   "from": "@But",
+   "set": "paper",
+   "camera": {
+    "preset": "push_in",
+    "dist0": 6.1,
+    "dist1": 5.6,
+    "z": 0.45,
+    "tz": 0.45
+   },
+   "items": [
+    {
+     "k": "icon",
+     "icon": "ticket",
+     "at": [
+      0,
+      -0.03,
+      0.7
+     ],
+     "s": 0.95,
+     "width": 0.013,
+     "draw": [
+      0.05,
+      0.9
+     ]
+    },
+    {
+     "k": "text",
+     "text": "opening hours",
+     "at": [
+      0,
+      -0.04,
+      1.35
+     ],
+     "size": 0.2,
+     "font": "serif",
+     "t0": "@hours"
+    },
+    {
+     "k": "text",
+     "text": "MON",
+     "at": [
+      -0.45,
+      -0.04,
+      0.5
+     ],
+     "size": 0.32,
+     "font": "mono",
+     "color": "red",
+     "t0": "@mon"
+    },
+    {
+     "k": "text",
+     "text": "TUE",
+     "at": [
+      0.05,
+      -0.04,
+      0.5
+     ],
+     "size": 0.32,
+     "font": "mono",
+     "color": "red",
+     "t0": "@tue"
+    },
+    {
+     "k": "tape",
+     "text": "CLOSED",
+     "at": [
+      -0.15,
+      -0.06,
+      0.05
+     ],
+     "rot": -6,
+     "size": 0.2,
+     "color": "tang",
+     "t0": "@closed"
+    }
+   ]
+  },
+  {
+   "id": "s05",
+   "from": "end",
+   "set": "teal",
+   "camera": {
+    "preset": "drift",
+    "dist": 6.0
+   },
+   "items": []
+  }
+ ]
+}

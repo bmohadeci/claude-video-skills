@@ -1,0 +1,73 @@
+{
+  "id": "",
+  "name": "",
+  "handle": "",
+  "series": "",
+  "presence": "full",
+  "cta": {
+    "spoken": "",
+    "card": ""
+  },
+  "logo": {
+    "light": "assets/logos/logo-light.png",
+    "dark": "assets/logos/logo-dark.png"
+  },
+  "colors": {
+    "accent": "#99CC00",
+    "accentDark": "#4E8507",
+    "alert": "#FF4814",
+    "highlight": "#FFDD00",
+    "panel": "#323E48",
+    "ink": "#0E1116",
+    "paper": "#F3F0EA",
+    "cream": "#F7F4EE"
+  },
+  "fonts": {
+    "headline": [
+      [
+        "assets/fonts/ClashDisplay-700.woff2",
+        700
+      ],
+      [
+        "assets/fonts/ClashDisplay-600.woff2",
+        600
+      ]
+    ],
+    "label": [
+      [
+        "assets/fonts/Epilogue-latin.woff2",
+        "200 800"
+      ]
+    ],
+    "rtl": [
+      [
+        "assets/fonts/Cairo-Variable.ttf",
+        "200 1000"
+      ]
+    ],
+    "fa": [
+      [
+        "assets/fonts/Vazirmatn-Variable.ttf",
+        "100 900"
+      ]
+    ]
+  },
+  "voices": {
+    "en": {
+      "voice_id": "",
+      "name": ""
+    }
+  },
+  "tts": {
+    "model": "eleven_v4",
+    "shorts_pace": 1.15
+  },
+  "pronunciation": {
+    "en": []
+  },
+  "ai_shots": {
+    "allowed": true,
+    "provider": "sume",
+    "disclose": true
+  }
+}

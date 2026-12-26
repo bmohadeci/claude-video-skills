@@ -1,0 +1,107 @@
+{
+ "sceneId": "test-popcorn",
+ "canvas": {
+  "width": 1080,
+  "height": 1920
+ },
+ "storyBasis": "Water inside a kernel, heat turns it to steam, pressure bursts it into popcorn.",
+ "sceneDurationMs": 9500,
+ "elements": [
+  {
+   "id": "kernel",
+   "label": "kernel with water",
+   "sequence": 1,
+   "narrativeRole": "setup",
+   "subtitle": "Every kernel hides a tiny drop of water.",
+   "type": "object",
+   "region": {
+    "x": 404,
+    "y": 325,
+    "width": 267,
+    "height": 242
+   },
+   "reveal": {
+    "direction": "top_to_bottom",
+    "startMs": 300,
+    "durationMs": 2500,
+    "maskPaddingPx": 16,
+    "protectedRegions": []
+   },
+   "handPath": {
+    "start": [
+     538,
+     338
+    ],
+    "end": [
+     538,
+     555
+    ],
+    "easing": "easeInOut"
+   }
+  },
+  {
+   "id": "heat",
+   "label": "pot and flame",
+   "sequence": 2,
+   "narrativeRole": "change",
+   "subtitle": "Heat it, and the water turns to steam.",
+   "type": "object",
+   "region": {
+    "x": 385,
+    "y": 657,
+    "width": 312,
+    "height": 280
+   },
+   "reveal": {
+    "direction": "top_to_bottom",
+    "startMs": 3000,
+    "durationMs": 3000,
+    "maskPaddingPx": 16,
+    "protectedRegions": []
+   },
+   "handPath": {
+    "start": [
+     538,
+     669
+    ],
+    "end": [
+     538,
+     931
+    ],
+    "easing": "easeInOut"
+   }
+  },
+  {
+   "id": "pop",
+   "label": "popcorn burst",
+   "sequence": 3,
+   "narrativeRole": "result",
+   "subtitle": "The pressure bursts the shell: pop.",
+   "type": "object",
+   "region": {
+    "x": 372,
+    "y": 988,
+    "width": 337,
+    "height": 274
+   },
+   "reveal": {
+    "direction": "top_to_bottom",
+    "startMs": 6200,
+    "durationMs": 2500,
+    "maskPaddingPx": 16,
+    "protectedRegions": []
+   },
+   "handPath": {
+    "start": [
+     538,
+     1001
+    ],
+    "end": [
+     538,
+     1256
+    ],
+    "easing": "easeInOut"
+   }
+  }
+ ]
+}

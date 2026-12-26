@@ -1,0 +1,227 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+html,body{margin:0;background:#000}canvas{display:block}
+</style></head><body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script>
+// Motion example: a camera glides over one large dashboard, stops on each chart and explains it. Silent, sample data.
+const LOOK = 'pro';
+const CAP_Y = null;
+const IMG = {};
+const END = { mode: 'none' };
+const RTL = false;
+const MBLUR = 6;
+</script>
+<script src="../../build/short-engine.js"></script>
+<script>
+const BW = 3600, BH = 2200, BOARD = sheet(BW, BH);
+const BG = '#F3F4F1', LINE = 'rgba(17,20,24,.08)', SOFT = '#8A9097';
+const fmt = n => Math.round(n).toLocaleString('en-US');
+
+// ---------- board layout (board pixels) ----------
+const KPI = [[90, 270], [957, 270], [1824, 270], [2691, 270]].map(([x, y]) => ({ x, y, w: 819, h: 350 }));
+const LC = { x: 90, y: 668, w: 2160, h: 720 }, DN = { x: 2298, y: 668, w: 1212, h: 720 };
+const BARS = { x: 90, y: 1436, w: 1500, h: 674 }, TB = { x: 1638, y: 1436, w: 1200, h: 674 }, GOAL = { x: 2886, y: 1436, w: 624, h: 674 };
+const CARDS = [...KPI, LC, DN, BARS, TB, GOAL];
+
+// ---------- the story: when the camera reaches each stop ----------
+const S = { kpi: 3.0, line: 5.7, bars: 8.5, donut: 11.1, end: 13.5 };
+const LEN = 16;
+
+function cardIn(i, t) { const d = .08 + i * .06; return { p: pop(t, d, .9), a: pr(t, d, .25) }; }
+function cardBox(c, i, t, title, sub) {
+  const { p, a } = cardIn(i, t); if (a <= 0) return false;
+  ctx.globalAlpha = a; const s = lerp(.94, 1, p); ctx.translate(c.x + c.w / 2, c.y + c.h / 2 + 50 * (1 - p)); ctx.scale(s, s); ctx.translate(-c.x - c.w / 2, -c.y - c.h / 2);
+  card(c.x, c.y, c.w, c.h, { r: 34, blur: 50, oy: 18, shadow: 'rgba(20,30,40,.10)' });
+  if (title) text(title, c.x + 48, c.y + 70, { font: 'Label', weight: 700, size: 34, color: INK, align: 'left' });
+  if (sub) text(sub, c.x + 48, c.y + 116, { font: 'Label', weight: 500, size: 26, color: SOFT, align: 'left' });
+  return true;
+}
+function focusRing(c, t0, t1, t) {   // accent outline that draws around the card the camera is on
+  if (t < t0 || t > t1 + .5) return; const p = eio(pr(t, t0, .7)) * (1 - pr(t, t1, .4)), per = 2 * (c.w + c.h);
+  ctx.save(); ctx.strokeStyle = ACCENT; ctx.lineWidth = 8; ctx.setLineDash([per * p, per]); ctx.beginPath(); ctx.roundRect(c.x - 12, c.y - 12, c.w + 24, c.h + 24, 44); ctx.stroke(); ctx.restore();
+}
+
+const KDATA = [
+  { lab: 'Bookings', v: 48210, d: '+12%', up: true, spark: [3, 4, 3.6, 5, 4.6, 5.8, 6.4, 6, 7.2] },
+  { lab: 'Revenue', v: 6.4, pre: 'USD ', post: 'M', dec: 1, d: '+9%', up: true, spark: [4, 4.4, 4.1, 5, 5.3, 5.1, 5.9, 6.1, 6.6] },
+  { lab: 'Conversion', v: 3.8, post: '%', dec: 1, d: '+0.4 pt', up: true, spark: [3.2, 3.3, 3.1, 3.5, 3.4, 3.6, 3.7, 3.6, 3.8] },
+  { lab: 'Avg. basket', v: 132, pre: 'USD ', d: '−2%', up: false, spark: [6, 5.8, 6.1, 5.6, 5.7, 5.4, 5.5, 5.2, 5.3] },
+];
+const WEEKS = [3100, 3240, 3180, 3420, 3610, 3890, 4210, 4620, 4480, 4150, 3920, 3760, 3880];
+const LAST = [2850, 2900, 2980, 3050, 3160, 3300, 3480, 3700, 3960, 4120, 3800, 3500, 3420];
+const ROUTES = [['Dubai – London', 6420], ['Singapore – Bangkok', 4980], ['Riyadh – Cairo', 4310], ['Jakarta – Bali', 3760], ['Mumbai – Dubai', 3240]];
+const DEV = [['Mobile', 64, 'accent2'], ['Desktop', 31, '#22313F'], ['Tablet', 5, '#C9CDD2']];
+
+function sparkline(pts, x, y, w, h, p, col) {
+  const mx = Math.max(...pts), mn = Math.min(...pts), P = pts.map((v, i) => [x + w * i / (pts.length - 1), y + h - h * (v - mn) / (mx - mn || 1)]);
+  ctx.save(); ctx.beginPath(); ctx.rect(x - 10, y - 20, (w + 20) * p, h + 40); ctx.clip();
+  const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, col + '40'); g.addColorStop(1, col + '00');
+  ctx.beginPath(); P.forEach(([a, b], i) => ctx[i ? 'lineTo' : 'moveTo'](a, b)); ctx.lineTo(x + w, y + h); ctx.lineTo(x, y + h); ctx.fillStyle = g; ctx.fill();
+  ctx.beginPath(); P.forEach(([a, b], i) => ctx[i ? 'lineTo' : 'moveTo'](a, b)); ctx.strokeStyle = col; ctx.lineWidth = 6; ctx.lineJoin = ctx.lineCap = 'round'; ctx.stroke(); ctx.restore();
+}
+function badge(s, x, y, up, t0, t, size = 28) {
+  if (t < t0) return; const p = pop(t, t0, .6); ctx.save(); ctx.translate(x, y); ctx.scale(p, p);
+  pill(s, 0, 0, { font: 'Label', weight: 700, size, bg: up ? 'rgba(31,138,112,.14)' : 'rgba(255,90,54,.14)', color: up ? ACCENT2 : ALERT, align: 'right', pad: 18 }); ctx.restore();
+}
+
+function drawBoard(t) {
+  ctx.save(); rr(0, 0, BW, BH, 60, BG); ctx.restore();
+  // header
+  ctx.save(); ctx.globalAlpha = pr(t, .1, .4);
+  let px = 90; if (IM.logoD) { const lh = 64, lw = lh * IM.logoD.width / IM.logoD.height; ctx.drawImage(IM.logoD, px, 160 - lh / 2, lw, lh); px += lw + 40; ctx.fillStyle = 'rgba(17,20,24,.15)'; ctx.fillRect(px, 125, 3, 70); px += 40; }
+  text('Q3 performance', px, 164, { size: 64, weight: 600, color: INK, align: 'left' });
+  px += measure('Q3 performance', { size: 64, weight: 600 }) + 40;
+  for (const s of ['Jul – Sep', 'All markets']) px += pill(s, px, 162, { font: 'Label', weight: 600, size: 26, bg: '#fff', color: INK, align: 'left', pad: 24 }) + 16;
+  pill('Sample data', BW - 90, 162, { font: 'Label', weight: 700, size: 26, bg: 'rgba(255,201,60,.35)', color: INK, align: 'right', pad: 24 });
+  ctx.restore();
+  // KPI tiles
+  KDATA.forEach((k, i) => {
+    const c = KPI[i]; ctx.save();
+    if (cardBox(c, i, t, k.lab)) {
+      rollTo(0, k.v, .7 + i * .08, 1.5, t, c.x + 48, c.y + 190, { size: 92, dec: k.dec || 0, pre: k.pre, post: k.post, color: INK });
+      sparkline(k.spark, c.x + 48, c.y + 250, c.w - 96, 60, eio(pr(t, .9 + i * .08, 1.2)), k.up ? ACCENT2 : ALERT);
+      badge(k.d, c.x + c.w - 44, c.y + 70, k.up, 1.6 + i * .1, t);
+    }
+    ctx.restore();
+  });
+  // line chart
+  ctx.save();
+  if (cardBox(LC, 4, t, 'Weekly bookings', 'This year against last year, Q3 weeks 27 to 39')) {
+    const x0 = LC.x + 140, x1 = LC.x + LC.w - 70, y0 = LC.y + 190, y1 = LC.y + LC.h - 110, mx = 5000, X = i => lerp(x0, x1, i / 12), Y = v => lerp(y1, y0, v / mx);
+    for (let g = 0; g <= 5; g++) { const yy = Y(g * 1000); ctx.fillStyle = LINE; ctx.fillRect(x0, yy, x1 - x0, 2); text(g ? g + 'k' : '0', x0 - 30, yy, { font: 'Label', weight: 500, size: 24, color: SOFT, align: 'right' }); }
+    WEEKS.forEach((_, i) => { if (i % 2 === 0) text('W' + (27 + i), X(i), y1 + 46, { font: 'Label', weight: 500, size: 24, color: SOFT }); });
+    const p = eio(pr(t, 1.0, 1.6)), path = (arr) => { ctx.beginPath(); arr.forEach((v, i) => { const a = X(i), b = Y(v); if (!i) ctx.moveTo(a, b); else { const pa = X(i - 1), pb = Y(arr[i - 1]); ctx.bezierCurveTo((pa + a) / 2, pb, (pa + a) / 2, b, a, b); } }); };
+    ctx.save(); ctx.beginPath(); ctx.rect(x0 - 10, y0 - 40, (x1 - x0 + 20) * p, y1 - y0 + 80); ctx.clip();
+    path(LAST); ctx.setLineDash([14, 14]); ctx.strokeStyle = '#B5BAC0'; ctx.lineWidth = 5; ctx.stroke(); ctx.setLineDash([]);
+    path(WEEKS); ctx.lineTo(x1, y1); ctx.lineTo(x0, y1); const g = ctx.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, 'rgba(31,138,112,.22)'); g.addColorStop(1, 'rgba(31,138,112,0)'); ctx.fillStyle = g; ctx.fill();
+    path(WEEKS); ctx.strokeStyle = ACCENT2; ctx.lineWidth = 8; ctx.lineCap = 'round'; ctx.stroke(); ctx.restore();
+    const lx = LC.x + LC.w - 470; ctx.fillStyle = ACCENT2; ctx.fillRect(lx, LC.y + 66, 40, 8); text('2026', lx + 54, LC.y + 71, { font: 'Label', weight: 600, size: 26, color: INK, align: 'left' });
+    ctx.fillStyle = '#B5BAC0'; ctx.fillRect(lx + 180, LC.y + 66, 40, 8); text('2025', lx + 234, LC.y + 71, { font: 'Label', weight: 600, size: 26, color: SOFT, align: 'left' });
+    // the stop: peak week this year against last year's peak
+    if (t > S.line + .2) {
+      const q = eio(pr(t, S.line + .2, .6)), pk = 7, lp = 9;
+      ctx.save(); ctx.globalAlpha = q; ctx.fillStyle = 'rgba(255,201,60,.22)'; ctx.fillRect(X(pk) - 26, y0 - 20, X(lp) - X(pk) + 52, (y1 - y0 + 20)); ctx.restore();
+      for (const [i, arr, col] of [[lp, LAST, '#B5BAC0'], [pk, WEEKS, ACCENT2]]) { const s = pop(t, S.line + (i === pk ? .5 : .35), .6); ctx.save(); ctx.translate(X(i), Y(arr[i])); ctx.scale(s, s); ctx.beginPath(); ctx.arc(0, 0, 18, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 8; ctx.strokeStyle = col; ctx.stroke(); ctx.restore(); }
+      const s = pop(t, S.line + .75, .7); ctx.save(); ctx.translate(X(pk), Y(WEEKS[pk]) - 70); ctx.scale(s, s);
+      ctx.save(); shadow(30, 'rgba(20,30,40,.18)', 10); rr(-150, -52, 300, 84, 22, INK); ctx.restore(); text('W34 · 4,620', 0, -9, { font: 'Label', weight: 700, size: 30, color: '#fff' }); ctx.restore();
+    }
+  }
+  ctx.restore();
+  // donut
+  ctx.save();
+  if (cardBox(DN, 5, t, 'Bookings by device', 'Share of Q3 bookings')) {
+    const cx = DN.x + 380, cy = DN.y + 420, R = 220, sw = 76; let a0 = -Math.PI / 2; const sweep = eio(pr(t, 1.1, 1.3));
+    DEV.forEach(([lab, v, col], i) => {
+      col = col === 'accent2' ? ACCENT2 : col;
+      const a1 = a0 + 2 * Math.PI * v / 100 * sweep, out = i === 0 ? 26 * pop(t, S.donut + .3, .7) : 0, mid = (a0 + a1) / 2;
+      ctx.beginPath(); ctx.arc(cx + Math.cos(mid) * out, cy + Math.sin(mid) * out, R, a0 + .02, a1 - .02); ctx.strokeStyle = col; ctx.lineWidth = sw; ctx.stroke(); a0 = a1;
+      const ly = DN.y + 290 + i * 110; ctx.beginPath(); ctx.arc(DN.x + 720, ly, 14, 0, 7); ctx.fillStyle = col; ctx.fill();
+      text(lab, DN.x + 754, ly + 2, { font: 'Label', weight: 600, size: 32, color: INK, align: 'left' });
+      text(v + '%', DN.x + DN.w - 60, ly + 2, { weight: 700, size: 38, color: INK, align: 'right' });
+    });
+    ctx.save(); ctx.globalAlpha = pr(t, S.donut + .4, .3); const s = lerp(.7, 1, pop(t, S.donut + .4, .7)); ctx.translate(cx, cy); ctx.scale(s, s);
+    text('64%', 0, -6, { weight: 700, size: 96, color: ACCENT2 }); text('on mobile', 0, 64, { font: 'Label', weight: 600, size: 30, color: SOFT }); ctx.restore();
+  }
+  ctx.restore();
+  // top routes
+  ctx.save();
+  if (cardBox(BARS, 6, t, 'Top routes', 'Bookings in Q3')) {
+    const x = BARS.x + 48, lw = 420, maxw = BARS.w - lw - 260, mx = 7000;
+    ROUTES.forEach(([lab, v], i) => {
+      const y = BARS.y + 190 + i * 92, p = eio(pr(t, 1.2 + i * .1, 1.1)), hi = i === 0 && t > S.bars + .2, hp = eio(pr(t, S.bars + .2, .5));
+      text(lab, x, y + 24, { font: 'Label', weight: 600, size: 30, color: INK, align: 'left' });
+      rr(x + lw, y, maxw, 48, 24, 'rgba(17,20,24,.05)');
+      rr(x + lw, y, Math.max(48, maxw * v / mx * p), 48, 24, hi ? `rgba(255,${Math.round(lerp(201, 201, hp))},60,1)` : (i === 0 ? '#22313F' : '#9AA3AB'));
+      text(fmt(v * p), x + lw + maxw + 30, y + 26, { weight: 700, size: 34, color: INK, align: 'left' });
+    });
+    badge('+1,040 vs Q2', BARS.x + BARS.w - 48, BARS.y + 70, true, S.bars + .6, t, 30);
+  }
+  ctx.restore();
+  // campaigns table
+  ctx.save();
+  if (cardBox(TB, 7, t, 'Campaigns', 'Live this quarter')) {
+    const rows = [['Summer escape', 'Live', ACCENT2], ['Weekend deals', 'Live', ACCENT2], ['Family fares', 'Ending', ALERT], ['Autumn preview', 'Draft', SOFT]];
+    rows.forEach(([n, st, col], i) => {
+      const y = TB.y + 210 + i * 108, a = pr(t, 1.3 + i * .1, .4); ctx.save(); ctx.globalAlpha = a; ctx.translate(30 * (1 - eo(a)), 0);
+      ctx.fillStyle = LINE; ctx.fillRect(TB.x + 48, y - 54, TB.w - 96, 2);
+      rr(TB.x + 48, y - 26, 52, 52, 14, i % 2 ? 'rgba(255,201,60,.4)' : 'rgba(31,138,112,.18)');
+      text(n, TB.x + 124, y + 2, { font: 'Label', weight: 600, size: 32, color: INK, align: 'left' });
+      pill(st, TB.x + TB.w - 48, y, { font: 'Label', weight: 700, size: 24, bg: col === SOFT ? 'rgba(17,20,24,.06)' : col === ALERT ? 'rgba(255,90,54,.14)' : 'rgba(31,138,112,.14)', color: col, align: 'right', pad: 20 });
+      ctx.restore();
+    });
+  }
+  ctx.restore();
+  // goal ring
+  ctx.save();
+  if (cardBox(GOAL, 8, t, 'Q3 goal', 'Bookings target')) {
+    const cx = GOAL.x + GOAL.w / 2, cy = GOAL.y + 400, R = 170, p = eio(pr(t, 1.4, 1.4)) * .87;
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.strokeStyle = 'rgba(17,20,24,.06)'; ctx.lineWidth = 40; ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * p); ctx.strokeStyle = ACCENT; ctx.lineCap = 'round'; ctx.stroke();
+    text(Math.round(p * 100) + '%', cx, cy - 4, { weight: 700, size: 84, color: INK }); text('of 55,000', cx, cy + 60, { font: 'Label', weight: 500, size: 28, color: SOFT });
+  }
+  ctx.restore();
+  focusRing({ x: KPI[0].x, y: KPI[0].y, w: KPI[1].x + KPI[1].w - KPI[0].x, h: KPI[0].h }, S.kpi + .1, S.line - 1, t);
+  focusRing(LC, S.line + .1, S.bars - 1, t); focusRing(BARS, S.bars + .1, S.donut - 1, t); focusRing(DN, S.donut + .1, S.end - 1, t);
+}
+
+// ---------- camera: keyframes, eased flights with a small zoom-out mid-way ----------
+const K = [
+  [0, { x: 1800, y: 1150, z: .36, rx: 42, ry: 4, rz: -24, dy: 30 }],
+  [2.2, { x: 1800, y: 1100, z: .43, rx: 30, ry: 2, rz: -16, dy: 0 }],
+  [S.kpi, { x: 960, y: 470, z: .98, rx: 12, ry: -8, rz: -3, dy: -150 }, 1],
+  [S.line - 1, { x: 1000, y: 450, z: 1.02, rx: 10, ry: -6, rz: -2, dy: -150 }],
+  [S.line, { x: 1180, y: 1000, z: .74, rx: 10, ry: 9, rz: 2, dy: -130 }, 1],
+  [S.bars - 1, { x: 1170, y: 990, z: .77, rx: 8, ry: 7, rz: 1.5, dy: -130 }],
+  [S.bars, { x: 840, y: 1760, z: .98, rx: 12, ry: -9, rz: -2.5, dy: -150 }, 1],
+  [S.donut - 1, { x: 830, y: 1750, z: 1.0, rx: 10, ry: -7, rz: -2, dy: -150 }],
+  [S.donut, { x: 2900, y: 1010, z: .98, rx: 10, ry: 10, rz: 3, dy: -150 }, 1],
+  [S.end - .9, { x: 2880, y: 1010, z: 1.01, rx: 8, ry: 8, rz: 2.5, dy: -150 }],
+  [S.end + .4, { x: 1800, y: 1100, z: .36, rx: 0, ry: 0, rz: 0, dy: -118 }, 1],
+  [LEN, { x: 1800, y: 1100, z: .37, rx: 0, ry: 0, rz: 0, dy: -118 }],
+];
+const eFly = x => x < .5 ? 16 * x ** 5 : 1 - Math.pow(-2 * x + 2, 5) / 2;
+function camAt(t) {
+  let i = K.findIndex((k, j) => t >= k[0] && (!K[j + 1] || t < K[j + 1][0])); if (i < 0) i = 0; if (i === K.length - 1) return K[i][1];
+  const [ta, A] = K[i], [tb, B, fly] = K[i + 1], q = pr(t, ta, tb - ta), p = fly ? eFly(q) : eio(q), o = {};
+  for (const k of ['x', 'y', 'rx', 'ry', 'rz', 'dx', 'dy']) o[k] = lerp(A[k] || 0, B[k] || 0, p);
+  o.z = Math.exp(lerp(Math.log(A.z), Math.log(B.z), p)) * (fly ? 1 - .22 * Math.sin(Math.PI * q) : 1);
+  return o;
+}
+
+// ---------- the on-screen story: a serif lead-in and a heavy line, on a white card, bottom left ----------
+const CALLS = [
+  [S.kpi + .2, S.line - .8, 'Bookings grew', '12% IN Q3'],
+  [S.line + .35, S.bars - .8, 'Summer demand peaked', 'TWO WEEKS EARLY'],
+  [S.bars + .35, S.donut - .8, 'One route drove', 'A FIFTH OF GROWTH'],
+  [S.donut + .35, S.end - .7, 'Two in three bookings', 'CAME FROM MOBILE'],
+  [S.end + .5, LEN + 1, 'The whole quarter,', 'IN ONE VIEW.', 1],
+];
+function callout(t) {
+  for (const [a, b, lead, big, mid] of CALLS) {
+    if (t < a || t > b + .6) continue;
+    const w = Math.max(measure(big, { size: 84, weight: 700 }) * 1.06, measure(lead, { font: 'Serif', size: 54, italic: true, weight: 400 })) + 110, h = 230, x = Math.round(mid ? (W - w) / 2 : W * .05), y = Math.round(mid ? H * .73 : H * .70);
+    const p = pop(t, a, .7), out = eio(pr(t, b + .15, .4));
+    ctx.save(); ctx.globalAlpha = pr(t, a, .2) * (1 - out); const s = lerp(.92, 1, p); ctx.translate(x, y + h); ctx.scale(s, s); ctx.translate(-x, -y - h);
+    card(x, y, w * eo(pr(t, a, .5)) + 0.001, h, { r: 30, blur: 60, oy: 20, shadow: 'rgba(20,30,40,.22)' });
+    ctx.beginPath(); ctx.rect(x, y, w * eo(pr(t, a, .5)), h); ctx.clip();
+    kinetic(lead, x + 48, y + 78, a + .15, t, { font: 'Serif', italic: true, weight: 400, size: 54, mask: false, step: .06, color: GREY, gap: .22 });
+    kinetic(big, x + 48, y + 168, a + .32, t, { size: 84, weight: 700, step: .08, color: INK, out: b });
+    ctx.restore();
+  }
+}
+
+function sMain(t) {
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#E9ECE7'); g.addColorStop(1, '#DCE1DA'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  glow(W * .7, H * .3, 900, 'rgb(255,201,60)', .18);
+  onSheet(BOARD, () => drawBoard(t));
+  plane3d(BOARD, camAt(t), { shadowBlur: 60, shadowOffset: 50, shadowColor: 'rgba(20,30,40,.18)' });
+  callout(t);
+  if (t > S.end + .5) { ctx.save(); ctx.globalAlpha = pr(t, S.end + 1.2, .5); credit('Sample data for illustration', true, Math.round(H * .95) - 14); ctx.restore(); }
+}
+function sEnd() {}
+function buildFx() { return []; }
+function setup() { BR.corner = 'none'; DUR = LEN; SC = [[0, DUR, sMain, 'd', 0]]; NOCAP = [[0, DUR]]; }
+window.ready = startShort(setup);
+</script></body></html>

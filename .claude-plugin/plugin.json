@@ -1,0 +1,8 @@
+{
+  "name": "video-skills",
+  "version": "2.0.0",
+  "description": "Make Shorts, Reels and long explainer films with Claude in 37 visual styles: ligne claire, line art, paper cut, real footage, Blender 3D, whiteboard, oil paint, claymation, paper cut-out, stick figure, low-poly, maps, graphs and more. Includes scripts, narration, captions, page profiles and a setup check.",
+  "author": { "name": "Bahman" },
+  "license": "MIT",
+  "keywords": ["video", "animation", "shorts", "reels", "tiktok", "explainer", "blender", "captions"]
+}

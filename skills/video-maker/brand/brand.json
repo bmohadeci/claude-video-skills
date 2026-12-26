@@ -1,0 +1,91 @@
+{
+ "name": "Your Brand",
+ "spoken_name": "",
+ "handle": "@yourhandle",
+ "cta": "FOLLOW FOR MORE",
+ "spoken_cta": "Follow for more.",
+ "corner": "logo",
+ "logo": {
+  "light": "assets/brand/logo-light.png",
+  "dark": "assets/brand/logo-dark.png"
+ },
+ "colors": {
+  "accent": "#FFC93C",
+  "accent2": "#1F8A70",
+  "alert": "#FF5A36",
+  "highlight": "#FFC93C",
+  "ink": "#111418",
+  "paper": "#F6F1E7",
+  "grey": "#6B7078",
+  "panel": "#22313F"
+ },
+ "fonts": {
+  "headline": [
+   [
+    "assets/fonts/BricolageGrotesque-Variable.ttf",
+    "200 800"
+   ]
+  ],
+  "label": [
+   [
+    "assets/fonts/Epilogue-latin.woff2",
+    "200 800"
+   ]
+  ],
+  "serif": [
+   [
+    "assets/fonts/InstrumentSerif-Italic.ttf",
+    "400"
+   ]
+  ],
+  "arabic": [
+   [
+    "assets/fonts/Cairo-Variable.ttf",
+    "200 1000"
+   ]
+  ]
+ },
+ "mention": {
+  "in_script": false,
+  "footnote": ""
+ },
+ "voice": {
+  "mode": "none",
+  "voice_id": {
+   "en": "",
+   "ar": ""
+  },
+  "model": "eleven_v4",
+  "pace": 1.15,
+  "budget_chars": 5000,
+  "say": {},
+  "local": {
+   "kokoro": {
+    "models": "~/.cache/kokoro",
+    "voice": {
+     "en": "af_heart"
+    },
+    "lang": {
+     "en": "en-us"
+    },
+    "speed": 1.0
+   },
+   "piper": {
+    "model": {
+     "en": ""
+    }
+   },
+   "say": {
+    "voice": {
+     "en": "Samantha",
+     "ar": "Majed"
+    }
+   },
+   "transcribe_model": "small"
+  }
+ },
+ "silent": {
+  "words_per_second": 2.3,
+  "beat_gap": 0.35
+ }
+}

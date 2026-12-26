@@ -1,0 +1,13 @@
+{
+  "name": "layover-office-kit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Line-art drawing kit for Layover Office reels. lib/ is line-art-animation (MIT).",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^22.18.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.1.9"
+  }
+}

@@ -1,0 +1,36 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="../engine/engine.css">
+<script src="../engine/node_modules/gsap/dist/gsap.min.js"></script>
+<script src="../engine/node_modules/d3-array/dist/d3-array.min.js"></script>
+<script src="../engine/node_modules/d3-geo/dist/d3-geo.min.js"></script>
+<script src="../engine/node_modules/topojson-client/dist/topojson-client.min.js"></script>
+<script src="../engine/engine.js"></script>
+</head><body>
+<script>
+// Copy this file to chapters/<chapter id>.html. Every time is keyed to a narration line:
+// at('a1', .3) = 0.3 s after line a1 starts, end('a1') = when it ends.
+(async () => {
+  await E.init('ch0', { tone: 'neutral', tail: 0 });   // tail: extra seconds after the last line (end card, breath)
+  const { at, end, tl, C } = E;
+
+  // ---- shot 1: a set with a moving camera ----
+  const A = E.set({ bg: 'var(--sea)' }).show(0);
+  const M = E.map(A, { scale: 2200, center: [10, 45] });
+  A.cam.set({ x: 0, y: 200, zoom: .7, tilt: 36, roll: -4 });
+  A.camTo(0, { y: 60, zoom: .8, roll: 0 }, end('a1') + .5, 'power1.inOut');
+  E.dofTo(0, 6, 3, .01);
+  const p = M.pt([2.35, 48.86]);
+  M.dot(at('a1', .2), [2.35, 48.86], { r: 16 });
+  E.label(A, 'Paris', { x: p[0], y: p[1] - 90, z: 60, big: true, s: 1.8 }).in(at('a1', .3), 'pop');
+
+  // ---- shot 2: cut on the next line ----
+  const B = E.set({ bg: E.darkBG });
+  E.whip(at('a2') - .4, A, B, { dir: 1, d: .4 });
+  const k = E.kinetic('One idea per ==shot==', { x: 0, y: 420, w: 1920, size: 150, align: 'center', color: '#fff' });
+  k.in(at('a2', .1)); k.highlight(at('a2', .8)); k.out(end('a2', -.2));
+
+  await E.finish();
+})();
+</script>
+</body></html>

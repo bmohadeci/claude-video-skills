@@ -1,0 +1,70 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+html,body{margin:0;background:#000}canvas{display:block}
+</style></head><body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// Short page. The drawing helpers (cover, text, pill, headline, counter, stamp, circleImg, credit, clip, Wt, cut) live in ../../build/short-engine.js.
+// EDIT: IMG, END, the scenes, setup() (T word anchors, SC cut list, NOCAP) and buildFx.
+// Colours (ACCENT, ACCENT2, ALERT, HIGHLIGHT, INK, PAPER, GREY, PANEL), fonts ('Head', 'Label', 'Serif', 'Arabic'), logo, handle and CTA come from ../../brand.json.
+// Shape: the canvas size below (1080x1920 vertical, 1920x1080 horizontal, 1080x1080 square); new_short.mjs --wide or --square sets it.
+const CAP_Y = 1300;          // vertical captions sit here: below the subject, above the phone UI (bottom 520 px) and the title bar (top 300 px); other shapes put them 87% down
+const IMG = { hook: 'img/hook.jpg' };   // the corner logo is added from brand.json
+// END: { mode: 'follow' } ends on the brand's logo (or name) and its CTA pill; { mode: 'film', thumb: '../../thumbnails/x.jpg' } ends on the long video's card;
+//      { mode: 'none' } has no end card (drop sEnd from SC)
+const END = { mode: 'follow', thumb: '' };
+const RTL = false;           // true for Arabic: captions use Cairo and read right to left; lay your scenes out mirrored by hand
+</script>
+<script src="../../build/short-engine.js"></script>
+<script>
+// ---------- scenes: function(t, a, b) draws the frame at time t for a scene running a..b ----------
+function sHook(t, a, b) {   // EXAMPLE: full-bleed photo with a slow push and the hook headline on screen from frame 0
+  cover(IM.hook, 0, 0, W, H, .5, .4, 1.02 + .06 * pr(t, a, b - a));
+  headline('YOUR HOOK', W / 2, WIDE ? H * .36 : 420, a, t, { size: 104, from: 1.15 });
+  headline('IN TWO LINES?!', W / 2, WIDE ? H * .36 + 140 : 560, a, t, { size: 96, from: 1.15, bg: HIGHLIGHT, rot: -.03 });
+  credit('Photo: Author, CC BY-SA 4.0, Wikimedia Commons');
+}
+
+function sEnd(t, a, b) {
+  if (END.mode === 'film') {   // the long video's card; the arrows point at the "Related video" link YouTube shows under the Short
+    cover(IM.endBg || IM.hook, 0, 0, W, H); ctx.fillStyle = 'rgba(14,17,22,.6)'; ctx.fillRect(0, 0, W, H);
+    const p = eob(pr(t, a, .4)), rot = (1 - eo(pr(t, a, .4))) * -.06, cw = WIDE ? 1000 : 940, ch = cw * 9 / 16, sc = .82 + .18 * p;
+    ctx.save(); ctx.translate(W / 2, WIDE ? H * .45 : 770); ctx.rotate(rot); ctx.scale(sc, sc);
+    ctx.save(); shadow(60, 'rgba(0,0,0,.6)', 20); rr(-cw / 2 - 8, -ch / 2 - 8, cw + 16, ch + 16, 30, '#fff'); ctx.restore();
+    ctx.save(); ctx.beginPath(); ctx.roundRect(-cw / 2, -ch / 2, cw, ch, 24); ctx.clip(); ctx.drawImage(IM.thumb, -cw / 2, -ch / 2, cw, ch); ctx.restore();
+    pill('FULL VIDEO', 0, -ch / 2 - 72, { size: 46, bg: ACCENT, color: INK }); ctx.restore();
+    const bo = Math.sin((t - a) * 7) * 14, ap = pr(t, a + .25, .3);
+    ctx.save(); ctx.strokeStyle = ACCENT; ctx.lineWidth = 16; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (let i = 0; i < 2; i++) { const y = (WIDE ? H * .45 + ch / 2 + 60 : 1282) + i * 48 + bo; ctx.globalAlpha = ap * (i ? 1 : .55); ctx.beginPath(); ctx.moveTo(W / 2 - 46, y); ctx.lineTo(W / 2, y + 40); ctx.lineTo(W / 2 + 46, y); ctx.stroke(); }
+    ctx.restore();
+  } else {   // standalone: the brand's logo (or its name) and a silent follow sign; a spoken CTA runs in the captions
+    ctx.fillStyle = INK; ctx.fillRect(0, 0, W, H);
+    const cy = WIDE ? H * .42 : 640, g = ctx.createRadialGradient(W / 2, cy + 60, 40, W / 2, cy + 60, 1000); g.addColorStop(0, ACCENT + '48'); g.addColorStop(1, ACCENT + '00'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    const p = eob(pr(t, a, .4)); let lh = 120;
+    ctx.save(); ctx.translate(W / 2, cy); ctx.scale(p, p);
+    if (IM.logoW) { const lw = WIDE ? 520 : 620; lh = lw * IM.logoW.height / IM.logoW.width; ctx.drawImage(IM.logoW, -lw / 2, -lh / 2, lw, lh); }
+    else text(BR.name, 0, 0, { size: 120, stroke: OUTLINE });
+    ctx.restore();
+    const q = eob(pr(t, a + .3, .3)); if (q > 0) { ctx.save(); ctx.translate(W / 2, cy + lh / 2 + 110); ctx.scale(q, q); pill(BR.cta, 0, 0, { size: 44, bg: ACCENT, color: INK }); ctx.restore(); }
+  }
+}
+
+// ---------- sound cues for the mixer: {t, n, g} = time, name, gain dB ----------
+function buildFx() {
+  const f = [], add = (t, n, g = 0) => f.push({ t: +Math.max(0, t).toFixed(3), n, g });
+  // EDIT: whoosh only on the 2-3 biggest scene turns, e.g. for (const i of [3, 6]) add(SC[i][0] - .1, 'whoosh', -9);
+  add(SC[SC.length - 1][0] + .3, 'pop', -8);
+  return f.sort((p, q) => p.t - q.t);
+}
+
+function setup() {
+  // word anchors: cuts and arrivals land on spoken words, never on guessed seconds
+  T = { cta: WD.words[WD.words.length - 1].s };   // EDIT: e.g. { beer: Wt('beer'), price: Wt('€164'), but: Wt('But') }
+  // cut list: [start, end, scene, logo colour 'w'|'d', punch-in on entry 0|1]. Hard cut every 2 to 5 s, each on a word.
+  SC = [[0, cut(T.cta), sHook, 'w', 0], [cut(T.cta), DUR, sEnd, 'w', 1]];   // EDIT
+  SHAKES = [];   // [[time, amplitude px, duration s]] camera shakes on big landings, e.g. [[T.doubled, 18, .3]]
+  NOCAP = [[0, SC[0][1]]];   // captions hide while the hook headline says the same words; end it where the headline and voice part
+}
+window.ready = startShort(setup);
+</script></body></html>

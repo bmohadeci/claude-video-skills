@@ -1,0 +1,6 @@
+# lang: en
+h1 | You don't need Norway for fjords.
+b1 | Musandam's bare cliffs plunge into warm sea.
+b2 | UAE land splits it from mainland Oman.
+b3 | Dhows sail from Khasab. Watch for dolphins.
+b4 | Fjords, minus the cold. Would you go?

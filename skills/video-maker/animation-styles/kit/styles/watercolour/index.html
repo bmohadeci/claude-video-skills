@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>watercolour reel</title>
+<style>
+  /* The tag font named in theme.ts (THEME.tagFont). Instrument Serif Italic, SIL OFL 1.1 (fonts/InstrumentSerif-OFL.txt). */
+  @font-face { font-family: "WC Tag"; font-weight: 400; src: url("./fonts/InstrumentSerif-Italic.ttf"); }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
+  svg { display: block; width: 100vw; height: 100vh; }
+  /* the paper sheet: frame-locked, multiplied over the painting */
+  canvas.paper { position: fixed; inset: 0; width: 100vw; height: 100vh; mix-blend-mode: multiply; pointer-events: none; }
+</style>
+</head>
+<body>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

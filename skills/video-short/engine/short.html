@@ -1,0 +1,254 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+html,body{margin:0;background:#000}canvas{display:block}
+</style></head><body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// Short page: every frame is a pure function of time. renderAt(t) draws one 1080x1920 frame; render_short.mjs steps t at 30 fps.
+// Nothing may depend on wall-clock time, timers, CSS animation or Math.random.
+// EDIT: IMG (your pictures), END (follow card or full-video card), the scene functions, T (word anchors) and SC (the cut list).
+// The page's look (colours, fonts, logo, handle, CTA, presence) comes from ../../brand.json, copied from its profile; don't hard-code it here.
+
+const W = 1080, H = 1920, FPS = 30;
+// brand colours, filled from brand.json in ready(): LIME = accent, GD = accentDark, RED = alert, AMBER = highlight, INK = ink, PANEL = panel
+let LIME = '#99CC00', GD = '#4E8507', RED = '#FF4814', INK = '#0E1116', CREAM = '#F7F4EE', GREY = '#6B7078', AMBER = '#F2A516', PANEL = '#323E48';
+let BR = {};                 // brand.json
+const CAP_Y = 1300;          // captions sit here: below the subject, above the phone UI (bottom 520 px) and the title bar (top 300 px)
+const IMG = { hook: 'img/hook.jpg' };   // the logo files are added from brand.json
+// END: { mode: 'follow' } ends on the page's lockup + its CTA card text; { mode: 'film', thumb: '../../thumbnails/x.jpg' } ends on the long video's card
+const END = { mode: 'follow', thumb: '' };
+let RTL = false;             // turns on by itself for Arabic and Farsi (words.json lang): captions use the RTL font and read right to left; lay your scenes out mirrored by hand
+
+const c = document.getElementById('c'), ctx = c.getContext('2d');
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), pr = (t, a, d) => clamp((t - a) / d, 0, 1), lerp = (a, b, p) => a + (b - a) * p;
+const eo = x => 1 - Math.pow(1 - x, 3), eio = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const eob = x => { const k = 1.7; return 1 + (k + 1) * Math.pow(x - 1, 3) + k * Math.pow(x - 1, 2); };   // overshoot
+const cache = new Map();
+const load = u => { if (!cache.has(u)) cache.set(u, new Promise((ok, no) => { const i = new Image(); i.onload = () => i.decode().then(() => ok(i)); i.onerror = () => no(new Error('missing ' + u)); i.src = u; })); return cache.get(u); };
+let WD, IM = {}, T = {}, SC = [], CAPS = [], SHAKES = [], MAN = {};
+const Wt = (w, n = 0) => { const h = WD.words.filter(x => x.w === w); if (!h[n]) throw new Error('no word ' + w + ' #' + n + ' in words.json'); return h[n].s; };   // start time of the n-th occurrence of a spoken word
+
+// ---------- drawing helpers ----------
+function cover(im, x, y, w, h, fx = .5, fy = .5, z = 1) {   // fill a box with an image, focus point fx/fy (0..1), zoom z
+  const r = Math.max(w / im.width, h / im.height) * z, iw = im.width * r, ih = im.height * r;
+  const ix = x + clamp(w / 2 - fx * iw, w - iw, 0), iy = y + clamp(h / 2 - fy * ih, h - ih, 0);
+  ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip(); ctx.drawImage(im, ix, iy, iw, ih); ctx.restore();
+}
+// layout log for `render_short.mjs <slug> layout`: text, filled boxes and the logo record their screen boxes while LAYOUT is an array
+let LAYOUT = null;
+function lbox(kind, x, y, w, h, extra = {}) {
+  if (!LAYOUT || ctx.globalAlpha < 0.6) return;
+  const m = ctx.getTransform(), p = [[x, y], [x + w, y], [x, y + h], [x + w, y + h]].map(([a, b]) => [m.a * a + m.c * b + m.e, m.b * a + m.d * b + m.f]);
+  const xs = p.map(q => q[0]), ys = p.map(q => q[1]), x0 = Math.min(...xs), y0 = Math.min(...ys);
+  LAYOUT.push({ kind, x: x0, y: y0, w: Math.max(...xs) - x0, h: Math.max(...ys) - y0, ...extra });
+}
+function rr(x, y, w, h, r, fill, stroke, lw = 4) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); if (fill) { ctx.fillStyle = fill; ctx.fill(); lbox('card', x, y, w, h); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); } }
+const OUTLINE = 8;   // text outline lineWidth: half sits under the fill, so the visible outline is 4 px (team decision, 28 Oct 2026); a soft shadow keeps text readable on photos
+const ARS = /[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]/;   // Arabic-script text (Arabic, Farsi) gets the RTL font and right-to-left shaping; Latin text keeps the headline font
+const font = (o, s = '') => `${o.weight || 700} ${o.size || 60}px ${o.font || (ARS.test(s) ? 'Rtl' : 'Head')}`;
+function text(s, x, y, o = {}) {
+  ctx.save(); ctx.font = font(o, s); ctx.textAlign = o.align || 'center'; ctx.textBaseline = 'middle'; const ar = ARS.test(s); ctx.letterSpacing = (ar ? 0 : o.track || 0) + 'px'; ctx.direction = ar ? 'rtl' : 'ltr';
+  if (o.stroke) { ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 3; ctx.lineJoin = 'round'; ctx.lineWidth = Math.min(o.stroke, OUTLINE); ctx.strokeStyle = o.strokeColor || INK; ctx.strokeText(s, x, y); ctx.restore(); }
+  if (LAYOUT) { const m = ctx.measureText(s), w = m.width, al = ctx.textAlign, x0 = al === 'center' ? x - w / 2 : (al === 'right' || (al === 'start' && ARS.test(s))) ? x - w : x; lbox('text', x0, y - m.actualBoundingBoxAscent, w, m.actualBoundingBoxAscent + m.actualBoundingBoxDescent, { s }); }
+  ctx.fillStyle = o.color || '#fff'; ctx.fillText(s, x, y); ctx.restore();
+}
+function measure(s, o = {}) { ctx.save(); ctx.font = font(o, s); ctx.letterSpacing = (ARS.test(s) ? 0 : o.track || 0) + 'px'; const w = ctx.measureText(s).width; ctx.restore(); return w; }
+function pill(s, x, y, o = {}) {   // rounded label; align left/right/center on x
+  const pad = o.pad || 26, h = o.h || (o.size || 40) * 1.75, w = measure(s, o) + pad * 2, x0 = o.align === 'left' ? x : o.align === 'right' ? x - w : x - w / 2;
+  rr(x0, y - h / 2, w, h, h / 2, o.bg || LIME); text(s, x0 + w / 2, y + (o.dy ?? 2), { ...o, align: 'center', color: o.color || INK }); return w;
+}
+function shadow(b = 40, col = 'rgba(0,0,0,.35)', oy = 12) { ctx.shadowColor = col; ctx.shadowBlur = b; ctx.shadowOffsetY = oy; }
+function shade(y0, y1, a0, a1) {   // gradient scrim: NOT used by default; only if the person asks
+  const g = ctx.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, `rgba(14,17,22,${a0})`); g.addColorStop(1, `rgba(14,17,22,${a1})`); ctx.fillStyle = g; ctx.fillRect(0, y0, W, y1 - y0); }
+function headline(s, x, y, t0, t, o = {}) {   // big stroked word that lands on its word (scale overshoot), optional pill background
+  if (t < t0) return; const p = eob(pr(t, t0, .28)); ctx.save(); ctx.translate(x, y); ctx.rotate(o.rot || 0); ctx.scale(lerp(o.from ?? 1.8, 1, p), lerp(o.from ?? 1.8, 1, p)); ctx.globalAlpha = pr(t, t0, .07);
+  if (o.bg) { const w = measure(s, o) + (o.size || 100) * .8; ctx.save(); shadow(30, 'rgba(0,0,0,.4)', 10); rr(-w / 2, -(o.size || 100) * .75, w, (o.size || 100) * 1.5, 30, o.bg); ctx.restore(); text(s, 0, (o.size || 100) * .06, { ...o, color: o.color || INK }); }
+  else text(s, 0, 0, { stroke: OUTLINE, ...o });
+  ctx.restore();
+}
+function counter(v0, v1, t0, t1, t, x, y, o = {}) {   // a number rolling up to its value, with a bump when it lands
+  const land = t1, v = lerp(v0, v1, eo(pr(t, t0, land - t0))), bump = t >= land ? 1 + .1 * Math.sin(Math.PI * pr(t, land, .3)) : 1;
+  ctx.save(); ctx.translate(x, y); ctx.scale(bump, bump); text((o.fmt || (n => Math.round(n).toLocaleString('en-US')))(v), 0, 0, { size: 180, stroke: OUTLINE, ...o }); ctx.restore();
+}
+function stamp(cx, cy, s, size, col, t0, t, rot = -.15) {   // "RECORD", "x2": slams in, rotated
+  if (t < t0) return; const p = eob(pr(t, t0, .28)), sc = lerp(2.2, 1, p);
+  ctx.save(); ctx.globalAlpha = pr(t, t0, .07); ctx.translate(cx, cy); ctx.rotate(rot); ctx.scale(sc, sc);
+  const w = measure(s, { size }) + size * 1.1, h = size * 1.6;
+  ctx.save(); shadow(30, 'rgba(0,0,0,.45)', 10); rr(-w / 2, -h / 2, w, h, 18, col); ctx.restore();
+  rr(-w / 2 + 10, -h / 2 + 10, w - 20, h - 20, 12, null, 'rgba(255,255,255,.9)', 6); text(s, 0, size * .07, { size, color: '#fff' }); ctx.restore();
+}
+function circleImg(im, x, y, r, border = 8) {
+  ctx.save(); shadow(24, 'rgba(0,0,0,.4)', 8); ctx.beginPath(); ctx.arc(x, y, r + border, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.restore();
+  ctx.save(); ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.clip(); ctx.drawImage(im, x - r, y - r, r * 2, r * 2); ctx.restore();
+}
+function credit(s, dark = false, y = 1392) { text(s, 40, y, { font: 'Label', weight: 500, size: 18, color: dark ? 'rgba(14,17,22,.55)' : 'rgba(255,255,255,.7)', align: 'left' }); }
+function shake(t) { let x = 0, y = 0; for (const [a, amp, d] of SHAKES) if (t >= a && t < a + d) { const p = 1 - (t - a) / d; x += amp * p * Math.sin((t - a) * 95); y += amp * p * Math.cos((t - a) * 77); } return [x, y]; }
+async function clip(name, t, a, speed = 1, pingpong = true) {   // a frame of assets/frames/<name>/ (cut with frames_short.py), looping
+  const count = MAN[name]; if (!count) throw new Error('no frames for clip ' + name + ' (run frames_short.py)');
+  let k = Math.floor((t - a) * FPS * speed); if (pingpong) { const m = k % (2 * count - 2); k = m < count ? m : 2 * count - 2 - m; } else k %= count;
+  return load(`../../assets/frames/${name}/${String(k + 1).padStart(4, '0')}.jpg`);
+}
+
+// ---------- captions: 2 to 4 words at a time, the spoken word lights up lime ----------
+const CAP_CHIP = false;   // true: the spoken word sits on an ink chip in the accent colour (set it when the page's profile asks for it)
+const capText = s => s.replace(/"/g, '').replace(/\.\.\./g, '…').replace(/[.,،]$/, '').toUpperCase();
+function captions(t, y) {
+  for (let i = 0; i < CAPS.length; i++) {
+    const cp = CAPS[i], a = cp[0].s - .04, b = CAPS[i + 1] ? CAPS[i + 1][0].s - .04 : cp[cp.length - 1].e + .8;
+    if (t < a || t >= b) continue;
+    const size = 84, words = cp.map(x => capText(x.w)), gap = 22, ws = words.map(w => measure(w, { size }));
+    const total = ws.reduce((p, q) => p + q, 0) + gap * (words.length - 1), sc = Math.min(1, 860 / total) * (0.9 + 0.1 * eob(pr(t, a, .18)));
+    ctx.save(); ctx.translate(W / 2, y); ctx.scale(sc, sc);
+    let x = RTL ? total / 2 : -total / 2;
+    cp.forEach((wd, j) => {
+      const on = t >= wd.s - .03, now = on && (j === cp.length - 1 || t < cp[j + 1].s - .03), k = on ? .82 + .18 * eob(pr(t, wd.s - .03, .16)) : 1;
+      const cx = RTL ? x - ws[j] / 2 : x + ws[j] / 2;
+      ctx.save(); ctx.translate(cx, 0); ctx.scale(k, k); ctx.globalAlpha = on ? 1 : .45;
+      if (now && CAP_CHIP) {   // the spoken word on an ink chip: the accent reads on any backdrop, even the accent colour itself
+        const pw = ws[j] + 30, ph = size * 1.18; ctx.save(); ctx.globalAlpha = 1; shadow(18, 'rgba(23,24,28,.3)', 6); ctx.beginPath(); ctx.roundRect(-pw / 2, -ph / 2 - 4, pw, ph, 18); ctx.fillStyle = INK; ctx.fill(); ctx.restore();
+        text(words[j], 0, 0, { size, color: LIME });
+      } else text(words[j], 0, 0, { size, color: now ? LIME : '#fff', stroke: OUTLINE });
+      ctx.restore();
+      x += RTL ? -(ws[j] + gap) : ws[j] + gap;
+    });
+    ctx.restore(); return;
+  }
+}
+function logo(kind) {   // on every frame, top-left: 'w' light logo on photos and dark scenes, 'd' dark logo on light scenes. presence: full 220 px, subtle 150 px, none = nothing
+  if (BR.presence === 'none') return;
+  const lw = BR.presence === 'subtle' ? 150 : 220, im = kind === 'd' ? (IM.logoD || IM.logoW) : (IM.logoW || IM.logoD);
+  if (im) {
+    const lh = lw * im.height / im.width;
+    ctx.save(); if (kind !== 'd') { ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 18; } ctx.drawImage(im, 56, 150, lw, lh); lbox('icon', 56, 150, lw, lh, { s: 'corner logo' }); ctx.restore();
+  } else {   // no logo file: the handle as a text mark
+    const s = BR.handle || BR.name || '', size = BR.presence === 'subtle' ? 34 : 44, L = LAYOUT; LAYOUT = null;   // the mark is the logo, not text to check
+    text(s, 56, 150 + size * .6, { size, align: 'left', font: 'Head', color: kind === 'd' ? INK : '#fff', stroke: kind === 'd' ? 0 : 6 }); LAYOUT = L;
+    lbox('icon', 56, 150, measure(s, { size, font: 'Head' }), size * 1.2, { s: 'corner logo' });
+  }
+}
+
+// ---------- scenes: function(t, a, b) draws the frame at time t for a scene running a..b ----------
+function sHook(t, a, b) {   // EXAMPLE: full-bleed photo with a slow push and the hook headline on screen from frame 0
+  cover(IM.hook, 0, 0, W, H, .5, .4, 1.02 + .06 * pr(t, a, b - a));
+  headline('YOUR HOOK', 540, 420, a, t, { size: 104, from: 1.15 });
+  headline('IN TWO LINES?!', 540, 560, a, t, { size: 96, from: 1.15, bg: AMBER, rot: -.03 });
+  credit('Photo: Author, CC BY-SA 4.0, Wikimedia Commons');
+}
+
+function sEnd(t, a, b) {
+  if (END.mode === 'film') {   // the long video's card; the arrows point at the "Related video" link YouTube shows under the Short
+    cover(IM.endBg || IM.hook, 0, 0, W, H); ctx.fillStyle = 'rgba(14,17,22,.6)'; ctx.fillRect(0, 0, W, H);
+    const p = eob(pr(t, a, .4)), rot = (1 - eo(pr(t, a, .4))) * -.06, cw = 940, ch = cw * 9 / 16, sc = .82 + .18 * p;
+    ctx.save(); ctx.translate(540, 770); ctx.rotate(rot); ctx.scale(sc, sc);
+    ctx.save(); shadow(60, 'rgba(0,0,0,.6)', 20); rr(-cw / 2 - 8, -ch / 2 - 8, cw + 16, ch + 16, 30, '#fff'); ctx.restore();
+    ctx.save(); ctx.beginPath(); ctx.roundRect(-cw / 2, -ch / 2, cw, ch, 24); ctx.clip(); ctx.drawImage(IM.thumb, -cw / 2, -ch / 2, cw, ch); ctx.restore();
+    pill('FULL VIDEO', 0, -ch / 2 - 72, { size: 46, bg: LIME, color: INK }); ctx.restore();
+    const bo = Math.sin((t - a) * 7) * 14, ap = pr(t, a + .25, .3);
+    ctx.save(); ctx.strokeStyle = LIME; ctx.lineWidth = 16; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (let i = 0; i < 2; i++) { const y = 1282 + i * 48 + bo; ctx.globalAlpha = ap * (i ? 1 : .55); ctx.beginPath(); ctx.moveTo(W / 2 - 46, y); ctx.lineTo(W / 2, y + 40); ctx.lineTo(W / 2 + 46, y); ctx.stroke(); }
+    ctx.restore();
+  } else {   // standalone: the page's lockup (logo, or its name as a word mark) and a silent follow sign; the spoken CTA runs in the captions
+    ctx.fillStyle = INK; ctx.fillRect(0, 0, W, H);
+    const g = ctx.createRadialGradient(540, 700, 40, 540, 700, 1000); g.addColorStop(0, hexA(LIME, .28)); g.addColorStop(1, hexA(LIME, 0)); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    const p = eob(pr(t, a, .4)), lw = 620; let lh = 120;
+    ctx.save(); ctx.translate(540, 640); ctx.scale(p, p);
+    if (BR.presence !== 'none' && IM.logoW) { lh = lw * IM.logoW.height / IM.logoW.width; ctx.drawImage(IM.logoW, -lw / 2, -lh / 2, lw, lh); }
+    else { const s = BR.name || BR.handle || ''; text(s, 0, 0, { size: Math.min(120, 120 * 900 / Math.max(1, measure(s, { size: 120, font: 'Head' }))), font: 'Head' }); }
+    ctx.restore();
+    const card = (BR.cta && BR.cta.card) || (BR.handle ? 'FOLLOW ' + BR.handle.toUpperCase() : '');
+    const q = eob(pr(t, a + .3, .3)); if (q > 0 && card) { ctx.save(); ctx.translate(540, 640 + lh / 2 + 110); ctx.scale(q, q); pill(card, 0, 0, { size: 44, bg: LIME, color: INK }); ctx.restore(); }
+  }
+}
+
+// ---------- one look across AI/3D shots and real footage (see references/page.md "Joining AI shots and real footage") ----------
+const LOOK = { dust: false, vignette: false };   // dust: drifting accent specks over every scene. For one grade on every shot, end each scene with grade(true) for real footage or grade(false) for AI/3D shots
+const K = (t, a, speed = 1) => (t - a) * 30 * speed;   // frame index in a 30 fps sequence (for clip()/seq() lookups by time)
+function grade(real) {   // call at the end of each scene: a light warm colour match between real footage and AI shots. It shifts hue only and never darkens the picture
+  // (default: no dark overlays, scrims or vignettes on footage; captions carry their own stroke + shadow). LOOK.vignette = true brings back a soft vignette only if the person asks.
+  if (real) { ctx.save(); ctx.globalCompositeOperation = 'color'; ctx.globalAlpha = .18; ctx.fillStyle = 'rgb(150,110,70)'; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+  if (LOOK.vignette) { const g = ctx.createRadialGradient(540, 900, 300, 540, 900, 1250); g.addColorStop(0, 'rgba(8,8,10,0)'); g.addColorStop(1, 'rgba(8,8,10,.4)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
+}
+function dust(t) {   // deterministic drifting specks in the accent colour, the visual glue between shots
+  const c = LIME.replace('#', ''), rgb = [0, 2, 4].map(i => parseInt(c.substr(i, 2), 16)).join(',');
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 46; i++) {
+    const r1 = Math.sin(i * 12.9898) * 43758.5453 % 1, r2 = Math.sin(i * 78.233) * 12345.678 % 1, r3 = Math.abs(Math.sin(i * 3.17));
+    const x = ((Math.abs(r1) * W + t * (12 + 30 * r3) * (i % 2 ? 1 : -1)) % W + W) % W, y = ((Math.abs(r2) * H - t * (25 + 60 * r3)) % H + H) % H;
+    const sz = 1.5 + 4 * r3, a = .25 + .45 * Math.abs(Math.sin(t * (1 + r3) + i));
+    const g = ctx.createRadialGradient(x, y, 0, x, y, sz * 3); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`);
+    ctx.fillStyle = g; ctx.fillRect(x - sz * 3, y - sz * 3, sz * 6, sz * 6);
+  }
+  ctx.restore();
+}
+function heat(f) { ctx.save(); ctx.globalCompositeOperation = 'screen'; const g = ctx.createRadialGradient(540, 980, 50, 540, 980, 700); g.addColorStop(0, `rgba(255,110,20,${.35 * f})`); g.addColorStop(1, 'rgba(255,80,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore(); }   // warm glow, f 0..1
+function flash(t, t0, d = .12) { if (t < t0 || t > t0 + d) return; ctx.fillStyle = `rgba(255,248,230,${.85 * (1 - (t - t0) / d)})`; ctx.fillRect(0, 0, W, H); }   // white flash on a burst; pair it with a real pop/impact sound
+
+// ---------- sound cues for the mixer: {t, n, g} = time, name, gain dB. Few cues: stamp/thud on the big landings, cash/ding on reveals; whoosh only on 2-3 big turns, never on card entries ----------
+function buildFx() {
+  const f = [], add = (t, n, g = 0) => f.push({ t: +Math.max(0, t).toFixed(3), n, g });
+  // EDIT: whoosh only on the 2-3 biggest scene turns, e.g. for (const i of [3, 6]) add(SC[i][0] - .1, 'whoosh', -9);
+  add(SC[SC.length - 1][0] + .3, 'pop', -8);
+  return f.sort((p, q) => p.t - q.t);
+}
+
+function hexA(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; }
+async function loadBrand() {
+  try { BR = await (await fetch('../../brand.json')).json(); } catch (e) { console.error('missing brand.json in the project folder'); BR = {}; }
+  const c = BR.colors || {};
+  LIME = c.accent || LIME; GD = c.accentDark || GD; RED = c.alert || RED; AMBER = c.highlight || AMBER; INK = c.ink || INK; CREAM = c.cream || CREAM; PANEL = c.panel || PANEL;
+  const F = BR.fonts || {};
+  const fam = { Head: F.headline || [['assets/fonts/ClashDisplay-700.woff2', 700], ['assets/fonts/ClashDisplay-600.woff2', 600]],
+    Label: F.label || [['assets/fonts/Epilogue-latin.woff2', '200 800']],
+    Rtl: [...((WD.lang === 'fa' && F.fa) || []), ...(F.rtl || [['assets/fonts/Cairo-Variable.ttf', '200 1000']])] };
+  for (const [name, files] of Object.entries(fam)) {
+    let got = false;
+    for (const [src, weight] of files) {
+      if (name === 'Rtl' && got) break;   // Farsi: Vazirmatn when present, else Cairo
+      try { document.fonts.add(await new FontFace(name, `url("../../${encodeURI(src)}")`, { weight: String(weight) }).load()); got = true; }
+      catch (e) { console.error('missing font ' + src); }
+    }
+  }
+  if (BR.logo && BR.logo.light) IMG.logoW = '../../' + BR.logo.light;
+  if (BR.logo && BR.logo.dark) IMG.logoD = '../../' + BR.logo.dark;
+}
+
+window.ready = (async () => {
+  WD = await (await fetch('words.json')).json();
+  RTL = RTL || ['ar', 'fa', 'ur', 'he'].includes(WD.lang);
+  await loadBrand();
+  try { MAN = await (await fetch('../../assets/frames/manifest.json')).json(); } catch (e) { MAN = {}; }
+  if (END.mode === 'film') IMG.thumb = END.thumb;
+  for (const [k, u] of Object.entries(IMG)) { try { IM[k] = await load(u); } catch (e) { if (k.startsWith('logo')) console.error(e.message + ' (falling back to the handle as text)'); else throw e; } }
+  // word anchors: cuts and arrivals land on spoken words, never on guessed seconds
+  T = { cta: WD.words[WD.words.length - 1].s };   // EDIT: e.g. { beer: Wt('beer'), price: Wt('€164'), but: Wt('But') }
+  const dur = +(WD.duration + .9).toFixed(3), cut = x => x - .04;
+  // cut list: [start, end, scene, logo colour 'w'|'d', entry: 0 none | 1 punch-in | 'zoom' zoom-through from the previous scene (use where AI/3D meets real footage, with a whoosh)]. Hard cut every 2 to 5 s, each on a word.
+  SC = [[0, cut(T.cta), sHook, 'w', 0], [cut(T.cta), dur, sEnd, 'w', 1]];   // EDIT
+  SHAKES = [];   // [[time, amplitude px, duration s]] camera shakes on big landings, e.g. [[T.doubled, 18, .3]]
+  CAPS = []; let cur = [];
+  WD.words.forEach((x, i) => {
+    if (cur.length && (cur.map(q => q.w).join(' ') + ' ' + x.w).length > 17) { CAPS.push(cur); cur = []; }
+    cur.push(x); const nx = WD.words[i + 1], txt = cur.map(q => q.w).join(' ');
+    if (!nx || /[.?!,:…؟،]"?$/.test(x.w) || cur.length >= 4 || txt.length >= 15 || nx.s - x.e > .3) { CAPS.push(cur); cur = []; }
+  });
+  window.TIMELINE = { duration: dur, fx: buildFx(), scenes: SC.map(s => [+s[0].toFixed(3), +s[1].toFixed(3), s[2].name]) };
+})();
+
+window.renderAt = async t => {
+  const i = SC.findIndex(s => t >= s[0] - 1e-6 && t < s[1] - 1e-6), s = SC[i < 0 ? SC.length - 1 : i];
+  ctx.save(); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  const k = 1 + (s[4] === 1 ? .06 : s[4] === 'zoom' ? .12 : 0) * (1 - eo(pr(t, s[0], s[4] === 'zoom' ? .3 : .22))), [sx, sy] = shake(t);   // small punch-in on every cut
+  ctx.translate(W / 2 + sx, H / 2 + sy); ctx.scale(k, k); ctx.translate(-W / 2, -H / 2);
+  await s[2](t, s[0], s[1]);
+  if (s[4] === 'zoom' && i > 0 && t < s[0] + .28) {   // zoom-through: the previous shot rushes past the camera (1.7x, blur) and fades as the new one settles
+    const p = eio(pr(t, s[0], .28)), ps = SC[i - 1];
+    ctx.save(); ctx.globalAlpha = 1 - p; ctx.translate(W / 2, H / 2); ctx.scale(1 + .7 * p, 1 + .7 * p); ctx.translate(-W / 2, -H / 2); ctx.filter = `blur(${12 * p}px)`;
+    await ps[2](t, ps[0], ps[1]); ctx.restore();
+  }
+  if (LOOK.dust) dust(t);
+  ctx.restore();
+  captions(t, s[2] === sEnd ? (END.mode === 'film' ? 1170 : 1120) : CAP_Y);
+  if (!(s[2] === sEnd && END.mode !== 'film')) logo(s[3]);
+};
+</script></body></html>

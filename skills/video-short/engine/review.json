@@ -1,0 +1,22 @@
+{
+  "pageTitle": "<Short name> review",
+  "version": "v1",
+  "owner": "<your first name>",
+  "eyebrow": "<page name> · Short for review",
+  "headline": "<the top title>",
+  "status": [["Planned for", "<YYYY-MM-DD>"], ["Page", "<@handle>"], ["Draft", "v1, <YYYY-MM-DD>"]],
+  "gate": "Not posted yet · waiting for approval",
+  "stats": ["<length> s", "<words> words", "<words per second> words/s", "−14 LUFS"],
+  "titles": [
+    {"id": "t1", "text": "<search-question title>", "why": "<one line: why this angle>", "recommended": true},
+    {"id": "t2", "text": "<emotion title>", "why": "<one line>"},
+    {"id": "t3", "text": "<proof title>", "why": "<one line>"}
+  ],
+  "description": "<the description or caption, exactly as it will be posted>",
+  "thumbs": [
+    {"id": "a-reaction", "name": "A · Reaction", "why": "<one line>", "alt": "<what the picture shows and the words on it>", "recommended": true},
+    {"id": "b-proof", "name": "B · Proof", "why": "<one line>", "alt": "<…>"},
+    {"id": "c-evidence", "name": "C · Evidence", "why": "<one line>", "alt": "<…>"}
+  ],
+  "footer": "Made with the video-short skill · for review only"
+}
