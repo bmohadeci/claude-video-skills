@@ -1,4 +1,4 @@
-import { rmSync } from "node:fs";
+import { dropFolder } from "./chrome-profile.mjs";
 
 export async function chromePort(chrome, profile) {
   try {
@@ -30,7 +30,7 @@ export async function chromePort(chrome, profile) {
     });
   } catch (error) {
     chrome.kill("SIGKILL");
-    rmSync(profile, { recursive: true, force: true });
+    dropFolder(profile);
     throw error;
   }
 }

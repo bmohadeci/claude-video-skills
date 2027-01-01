@@ -1,7 +1,8 @@
 import { chromePort } from "./chrome-port.mjs";
+import { cleanOnExit, closeChrome, tempProfile } from "./chrome-profile.mjs";
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { LINE_ENDS } from "./line-ends.mjs";
@@ -131,14 +132,12 @@ async function main() {
     console.error("No Chrome found. Set CHROME_PATH to a Chrome or Chromium binary.");
     process.exit(1);
   }
-  const profile = mkdtempSync(join(tmpdir(), "iso-drive-"));
-  const chrome = spawn(binary, ["--headless=new", ...(process.platform === "linux" ? ["--no-sandbox"] : []), ...(process.platform === "win32" ? ["--do-not-de-elevate"] : []), "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check", "--hide-scrollbars", "--allow-file-access-from-files", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "about:blank"]);
+  const { profile, env } = tempProfile("iso-drive-");
+  const chrome = spawn(binary, ["--headless=new", ...(process.platform === "linux" ? ["--no-sandbox"] : []), ...(process.platform === "win32" ? ["--do-not-de-elevate"] : []), "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check", "--hide-scrollbars", "--allow-file-access-from-files", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "about:blank"], { env });
+  cleanOnExit(chrome, profile);
   const port = await chromePort(chrome, profile);
-  const finish = (code) => {
-    chrome.kill("SIGKILL");
-    try {
-      rmSync(profile, { recursive: true, force: true });
-    } catch {}
+  const finish = async (code) => {
+    await closeChrome(chrome, port, profile);
     process.exit(code);
   };
   try {
@@ -324,9 +323,9 @@ async function main() {
     }
     console.log(problems.length ? problems.join("\n") : "console: clean");
     socket.close();
-    finish(failed ? 1 : 0);
+    await finish(failed ? 1 : 0);
   } catch (error) {
     console.error(error);
-    finish(1);
+    await finish(1);
   }
 }

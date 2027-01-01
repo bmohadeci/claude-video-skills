@@ -1,7 +1,8 @@
 import { chromePort } from "./chrome-port.mjs";
+import { cleanOnExit, closeChrome, tempProfile } from "./chrome-profile.mjs";
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -122,7 +123,7 @@ async function main() {
     console.error("No Chrome found. Set CHROME_PATH to a Chrome or Chromium binary.");
     process.exit(1);
   }
-  const profile = mkdtempSync(join(tmpdir(), "iso-capture-"));
+  const { profile, env } = tempProfile("iso-capture-");
   const chrome = spawn(binary, [
     "--headless=new", ...(process.platform === "linux" ? ["--no-sandbox"] : []), ...(process.platform === "win32" ? ["--do-not-de-elevate"] : []),
     "--remote-debugging-port=0",
@@ -134,13 +135,11 @@ async function main() {
     "--enable-unsafe-swiftshader",
     "--ignore-gpu-blocklist",
     "about:blank",
-  ]);
+  ], { env });
+  cleanOnExit(chrome, profile);
   const port = await chromePort(chrome, profile);
-  const finish = (code) => {
-    chrome.kill("SIGKILL");
-    try {
-      rmSync(profile, { recursive: true, force: true });
-    } catch {}
+  const finish = async (code) => {
+    await closeChrome(chrome, port, profile);
     process.exit(code);
   };
   try {
@@ -261,9 +260,9 @@ async function main() {
     if (readouts.length) console.log(`readout over time: ${readouts.join(" · ")}`);
     console.log(problems.length ? problems.join("\n") : "console: clean");
     socket.close();
-    finish(0);
+    await finish(0);
   } catch (error) {
     console.error(error);
-    finish(1);
+    await finish(1);
   }
 }

@@ -47,11 +47,31 @@ export async function serve() {
   return { url: `http://127.0.0.1:${server.address().port}`, close: () => server.close() };
 }
 
+// Every run gets one throwaway folder: Chrome's profile, and in it Chrome's own temp files (extension installs leave ~15 MB scoped_dir folders there).
+// Mac: /tmp, because Chrome's socket path must stay under 104 characters.
+// Don't use --disable-extensions here: it made screenshots much slower on Windows (Dec 2026).
+const TMP = process.platform === 'darwin' ? '/tmp' : os.tmpdir();
+const dropDir = (d, maxRetries) => { try { fs.rmSync(d, { recursive: true, force: true, maxRetries, retryDelay: 250 }); } catch { /* still held: a later run's sweep takes it */ } };
+// folders left by runs that were killed outright: ours by name, and untouched for a day
+function sweepOldProfiles() {
+  const old = Date.now() - 864e5;
+  for (const n of fs.readdirSync(TMP)) {
+    if (!/^layover-\w{6}$/.test(n)) continue;
+    try { const s = fs.lstatSync(path.join(TMP, n)); if (s.isDirectory() && s.mtimeMs < old) dropDir(path.join(TMP, n), 0); } catch { /* gone already */ }
+  }
+}
+
 export async function openPage(width, height) {
   const exe = findBrowser() || die('No Chrome or Edge found: install Chrome, or set CHROME to its full path');
-  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'layover-'));
+  sweepOldProfiles();
+  const profile = fs.mkdtempSync(path.join(TMP, 'layover-')), temp = path.join(profile, 't');
+  fs.mkdirSync(temp);
   const proc = spawn(exe, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, `--window-size=${width},${height}`,
-    '--hide-scrollbars', '--force-device-scale-factor=1', '--force-color-profile=srgb', '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: 'ignore' });
+    '--hide-scrollbars', '--force-device-scale-factor=1', '--force-color-profile=srgb', '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: 'ignore', env: { ...process.env, TEMP: temp, TMP: temp, TMPDIR: temp } });
+  // a crash, die() or Ctrl+C must not leave Chrome or its folder behind
+  const cleanup = () => { proc.kill(); dropDir(profile, 8); };
+  const stop = () => process.exit(130), SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
+  process.once('exit', cleanup); for (const s of SIGNALS) process.once(s, stop);
   const portFile = path.join(profile, 'DevToolsActivePort');
   let target;
   for (let i = 0; i < 100 && !target; i++) {
@@ -89,8 +109,8 @@ export async function openPage(width, height) {
     async shot(quality = 95) { return Buffer.from((await send('Page.captureScreenshot', { format: 'jpeg', quality })).data, 'base64'); },
     async close() {
       const gone = new Promise(r => proc.once('exit', r));
-      send('Browser.close').catch(() => {}); await Promise.race([gone, sleep(4000)]); proc.kill();
-      try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 250 }); } catch { /* Windows can hold the temp profile a little longer */ }
+      send('Browser.close').catch(() => {}); await Promise.race([gone, sleep(4000)]); cleanup();
+      process.removeListener('exit', cleanup); for (const s of SIGNALS) process.removeListener(s, stop);
     },
   };
 }

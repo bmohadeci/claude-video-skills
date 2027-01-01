@@ -9,8 +9,8 @@
 //   ffmpeg -framerate 30 -i out/f%04d.png -c:v libx264 -preset slow -crf 15 -pix_fmt yuv420p -tune animation out.mp4
 // Set CHROME=/path/to/chrome to choose the browser.
 import { spawn } from 'node:child_process';
-import { mkdirSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, mkdtempSync, writeFileSync, existsSync, readdirSync, rmSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 
 const [url, outDir, framesArg, fpsArg, wArg, hArg, setupJs = '', frameJs = ''] = process.argv.slice(2);
 if (!url || !outDir || !framesArg) { console.error('usage: capture.ts <url> <outDir> <frames> <fps> [w] [h] [setupJs] [perFrameJs]'); process.exit(1); }
@@ -39,10 +39,18 @@ if (!CHROME) { console.error('No Chrome found. Set CHROME=/path/to/chrome (or `n
 
 mkdirSync(outDir, { recursive: true });
 const port = 9400 + Math.floor(Math.random() * 400);
+// One throwaway folder per run: the profile, and in it Chrome's own temp files (extension installs leave ~15 MB each there).
+// Mac: in /tmp, because Chrome's socket path must stay under 104 characters.
+const mac = process.platform === 'darwin';
+const profile = mac ? mkdtempSync('/tmp/capture-') : resolve(outDir, '.profile'), temp = join(profile, 't');
+mkdirSync(temp, { recursive: true });
 const proc = spawn(CHROME, [`--remote-debugging-port=${port}`, '--headless', `--window-size=${W},${H}`, '--hide-scrollbars',
-  '--force-device-scale-factor=1', `--user-data-dir=${join(outDir, '.profile')}`, '--no-first-run', 'about:blank'], { stdio: 'ignore' });
+  '--force-device-scale-factor=1', `--user-data-dir=${profile}`, '--no-first-run', 'about:blank'], { stdio: 'ignore', env: { ...process.env, TEMP: temp, TMP: temp, ...(mac ? { TMPDIR: temp } : {}) } });
+// however the run ends (done, error, Ctrl+C), Chrome and its folder go
+process.once('exit', () => { try { proc.kill(); } catch {} try { rmSync(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 250 }); } catch {} });
+for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(s, () => process.exit(130));
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const quit = (code: number): never => { try { proc.kill(); } catch {} return process.exit(code); };
+const quit = (code: number): never => process.exit(code);
 
 interface Target { type: string; webSocketDebuggerUrl: string }
 let list: Target[] = [];

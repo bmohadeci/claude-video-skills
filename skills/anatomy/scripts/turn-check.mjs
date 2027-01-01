@@ -1,7 +1,8 @@
 import { chromePort } from "./chrome-port.mjs";
+import { cleanOnExit, closeChrome, tempProfile } from "./chrome-profile.mjs";
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { LINE_ENDS } from "./line-ends.mjs";
@@ -58,8 +59,9 @@ async function browser(target, { width, height, scale, throttle, noWebgl }) {
     console.error("No Chrome found. Set CHROME_PATH to a Chrome or Chromium binary.");
     process.exit(1);
   }
-  const profile = mkdtempSync(join(tmpdir(), "turn-check-"));
-  const chrome = spawn(binary, ["--headless=new", ...(process.platform === "linux" ? ["--no-sandbox"] : []), ...(process.platform === "win32" ? ["--do-not-de-elevate"] : []), "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check", "--hide-scrollbars", "--allow-file-access-from-files", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "about:blank"]);
+  const { profile, env } = tempProfile("turn-check-");
+  const chrome = spawn(binary, ["--headless=new", ...(process.platform === "linux" ? ["--no-sandbox"] : []), ...(process.platform === "win32" ? ["--do-not-de-elevate"] : []), "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check", "--hide-scrollbars", "--allow-file-access-from-files", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "about:blank"], { env });
+  cleanOnExit(chrome, profile);
   const port = await chromePort(chrome, profile);
   const page = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: "PUT" })).json();
   const socket = new WebSocket(page.webSocketDebuggerUrl);
@@ -95,12 +97,9 @@ async function browser(target, { width, height, scale, throttle, noWebgl }) {
   const url = /^https?:|^file:/.test(target) ? target : pathToFileURL(resolve(target)).href;
   await send("Page.navigate", { url });
   await new Promise((done) => setTimeout(done, 1500));
-  const close = () => {
+  const close = async () => {
     socket.close();
-    chrome.kill("SIGKILL");
-    try {
-      rmSync(profile, { recursive: true, force: true });
-    } catch {}
+    await closeChrome(chrome, port, profile);
   };
   return { send, evaluate, close, problems };
 }
@@ -650,7 +649,7 @@ async function main() {
     console.error(error);
     failed++;
   } finally {
-    page.close();
+    await page.close();
   }
   console.log(failed ? `turn check failed: ${failed}` : "turn check passed");
   process.exit(failed ? 1 : 0);

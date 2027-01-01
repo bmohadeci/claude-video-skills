@@ -3,6 +3,7 @@ import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, readdirSync
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { dropFolder, tempProfile } from "./chrome-profile.mjs";
 import { FORMATS, PAPER, pagesOf, sheetHtml } from "./print-sheet.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -197,13 +198,13 @@ export async function capture(spec, pagePath) {
 export function printPdf(htmlFile, pdfFile, { png, paper, pages: expected = 1 } = {}) {
   const binary = chromePath();
   if (!binary) throw new Error("No Chrome found. Set CHROME_PATH to a Chrome or Chromium binary.");
-  const profile = mkdtempSync(join(tmpdir(), "iso-print-pdf-"));
+  const { profile, env } = tempProfile("iso-print-pdf-");
   const common = ["--headless=new", ...(process.platform === "linux" ? ["--no-sandbox"] : []), "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check", "--mute-audio", "--allow-file-access-from-files", `--user-data-dir=${profile}`];
   const url = pathToFileURL(htmlFile).href;
   if (existsSync(pdfFile)) rmSync(pdfFile);
-  spawnSync(binary, [...common, "--no-pdf-header-footer", `--print-to-pdf=${pdfFile}`, url], { stdio: "ignore", timeout: 120000 });
-  if (png) spawnSync(binary, [...common, "--force-device-scale-factor=2", `--window-size=${paper.px[0]},${paper.px[1] * expected}`, `--screenshot=${png}`, `${url}?print`], { stdio: "ignore", timeout: 120000 });
-  rmSync(profile, { recursive: true, force: true });
+  spawnSync(binary, [...common, "--no-pdf-header-footer", `--print-to-pdf=${pdfFile}`, url], { stdio: "ignore", timeout: 120000, env });
+  if (png) spawnSync(binary, [...common, "--force-device-scale-factor=2", `--window-size=${paper.px[0]},${paper.px[1] * expected}`, `--screenshot=${png}`, `${url}?print`], { stdio: "ignore", timeout: 120000, env });
+  dropFolder(profile);
   if (!existsSync(pdfFile) || !statSync(pdfFile).size) throw new Error(`Chrome did not write ${pdfFile}`);
   const pages = (readFileSync(pdfFile, "latin1").match(/\/Type\s*\/Page(?![s\w])/g) ?? []).length;
   return { pages, bytes: statSync(pdfFile).size };
